@@ -1,0 +1,14 @@
+@use 'base/mixins' as m;
+@use 'base/variables' as v;
+
+.confirmar {
+  .schooltask {
+    @include m.textoDegradado(v.$indigo);
+  }
+  .acciones {
+    justify-content: center;
+    a {
+      color: v.$indigo;
+    }
+  }
+}

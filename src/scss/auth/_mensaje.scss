@@ -1,0 +1,11 @@
+@use 'base/mixins' as m;
+@use 'base/variables' as v;
+
+.mensaje {
+  .schooltask {
+    @include m.textoDegradado(v.$naranja);
+  }
+  .acciones {
+    justify-content: center;
+  }
+}

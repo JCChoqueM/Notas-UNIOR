@@ -1,0 +1,14 @@
+@use 'base/mixins' as m;
+@use 'base/variables' as v;
+
+.reestablecer {
+  .schooltask {
+    @include m.textoDegradado(v.$azul);
+  }
+  input[type='submit'] {
+    @include m.boton(v.$azul, block);
+  }
+  .acciones a {
+    color: v.$azul;
+  }
+}
