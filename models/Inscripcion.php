@@ -36,13 +36,40 @@ class Inscripcion extends ActiveRecord
                        u.nombre AS estudiante_nombre, u.codigo AS estudiante_codigo,
                        u.email AS estudiante_email, u.semestre AS estudiante_semestre,
                        u.foto AS estudiante_foto, u.activo AS estudiante_activo,
-                       n.id AS nota_id, n.valor, n.valor_original, n.estado AS nota_estado,
+                       n.id AS nota_id, n.parcial_1, n.parcial_2, n.examen_final,
+                       n.valor, n.valor_original, n.estado AS nota_estado,
                        n.observacion, n.enviada_en, n.publicada_en, n.primera_vista_en
                 FROM inscripciones i
                 JOIN usuarios u ON u.id = i.estudiante_id
                 LEFT JOIN notas n ON n.inscripcion_id = i.id
                 WHERE i.oferta_id = {$id}
                 ORDER BY u.nombre ASC";
+        $res = self::$db->query($sql);
+        $lista = [];
+        if ($res) {
+            while ($fila = $res->fetch_assoc()) {
+                $lista[] = $fila;
+            }
+            $res->free();
+        }
+        return $lista;
+    }
+
+    /** Materias inscritas de un estudiante para mostrar en el menú desplegable lateral. */
+    public static function deEstudianteParaNav(int $estudianteId): array
+    {
+        $id = (int) $estudianteId;
+        $sql = "SELECT i.id AS inscripcion_id, o.id AS oferta_id,
+                       mo.id AS modulo_id, mo.gestion, mo.numero AS modulo_numero,
+                       m.nombre AS materia_nombre, m.color AS materia_color,
+                       n.estado AS nota_estado, n.valor
+                FROM inscripciones i
+                JOIN ofertas o ON o.id = i.oferta_id
+                JOIN materias m ON m.id = o.materia_id
+                JOIN modulos mo ON mo.id = o.modulo_id
+                LEFT JOIN notas n ON n.inscripcion_id = i.id
+                WHERE i.estudiante_id = {$id}
+                ORDER BY mo.gestion DESC, mo.numero ASC, m.nombre ASC";
         $res = self::$db->query($sql);
         $lista = [];
         if ($res) {

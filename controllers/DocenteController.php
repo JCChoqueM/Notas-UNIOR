@@ -55,9 +55,11 @@ class DocenteController
 
         $yo = (int) $_SESSION['id'];
         $inscripcionId = (int) ($_POST['inscripcion_id'] ?? 0);
-        $valor = $_POST['valor'] ?? '';
+        $p1 = $_POST['parcial_1'] ?? '';
+        $p2 = $_POST['parcial_2'] ?? '';
+        $ef = $_POST['examen_final'] ?? '';
 
-        $res = Nota::guardarBorrador($inscripcionId, $valor, $yo);
+        $res = Nota::guardarBorrador($inscripcionId, $p1, $p2, $ef, $yo);
         responderJson(
             ['tipo' => $res['ok'] ? 'exito' : 'error', 'mensaje' => $res['mensaje'], 'nota' => $res['nota'] ?? null],
             $res['codigo']
@@ -83,12 +85,22 @@ class DocenteController
 
         $guardadas = 0;
         $errores = [];
-        foreach ($notasRaw as $insId => $valor) {
-            $texto = is_string($valor) ? trim($valor) : (string) $valor;
-            if ($texto === '') {
+        foreach ($notasRaw as $insId => $componentes) {
+            if (!is_array($componentes)) {
                 continue;
             }
-            $res = Nota::guardarBorrador((int) $insId, $texto, $yo);
+            $p1 = trim((string) ($componentes['parcial_1'] ?? ''));
+            $p2 = trim((string) ($componentes['parcial_2'] ?? ''));
+            $ef = trim((string) ($componentes['examen_final'] ?? ''));
+
+            if ($p1 === '' && $p2 === '' && $ef === '') {
+                continue;
+            }
+            if ($p1 === '' || $p2 === '' || $ef === '') {
+                $errores[] = 'Completa los tres componentes (1.er parcial, 2.do parcial y examen final) en cada fila editada.';
+                continue;
+            }
+            $res = Nota::guardarBorrador((int) $insId, $p1, $p2, $ef, $yo);
             if ($res['ok']) {
                 $guardadas++;
             } else {

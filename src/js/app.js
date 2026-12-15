@@ -32,6 +32,26 @@ sidebar?.querySelectorAll('.sidebar-nav a').forEach((enlace) => {
   enlace.addEventListener('click', cerrarMenu);
 });
 
+// Colores de materias y acordeón desplegable en la barra lateral (docente / estudiante)
+sidebar?.querySelectorAll('.sidebar-sublista [data-color]').forEach((el) => {
+  const c = el.dataset.color || '';
+  if (/^#[0-9a-f]{6}$/i.test(c)) {
+    el.style.setProperty('--materia-color', c);
+  }
+});
+
+document.addEventListener('click', (e) => {
+  const toggleBtn = e.target.closest('[data-toggle-sublista]');
+  if (!toggleBtn) return;
+  const grupo = toggleBtn.closest('.sidebar-grupo');
+  const sublista = grupo?.querySelector('.sidebar-sublista');
+  if (!grupo || !sublista) return;
+  const abrir = !grupo.classList.contains('abierto');
+  grupo.classList.toggle('abierto', abrir);
+  toggleBtn.setAttribute('aria-expanded', String(abrir));
+  sublista.hidden = !abrir;
+});
+
 document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape' && sidebar?.classList.contains('mostrar')) {
     cerrarMenu();

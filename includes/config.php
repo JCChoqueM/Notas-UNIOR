@@ -4,10 +4,13 @@
 define('APP_NOMBRE', 'UNIOR Notas');
 define('APP_CARRERA', 'Ingeniería de Sistemas');
 
-// Escala de calificaciones (D2)
+// Escala de calificaciones (D2) y ponderación modular
 define('NOTA_MIN', 0);
 define('NOTA_MAX', 100);
 define('NOTA_APROBACION', 51);
+define('PESO_PARCIAL_1', 35);
+define('PESO_PARCIAL_2', 35);
+define('PESO_EXAMEN_FINAL', 30);
 
 // Roles y estados válidos
 define('ROLES_VALIDOS', ['estudiante', 'docente', 'administrativo']);

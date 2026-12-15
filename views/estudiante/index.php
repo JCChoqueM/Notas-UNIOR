@@ -60,7 +60,7 @@
                 $valor = (int) $n['valor'];
                 $aprobado = $valor >= NOTA_APROBACION;
             ?>
-                <article class="tarjeta nota-card-est">
+                <article class="tarjeta nota-card-est" id="materia-<?= (int) $n['inscripcion_id'] ?>">
                     <div class="nota-card-info">
                         <span class="materia-tag" data-color="<?= s($n['materia_color'] ?? '#9e0b0f') ?>">
                             <i class="materia-dot" aria-hidden="true"></i>
@@ -71,6 +71,11 @@
                             <span>Semestre <?= (int) $n['semestre'] ?>.º</span>
                             <span><?= s($n['turno']) ?> (<?= s($n['aula']) ?>)</span>
                             <span>Docente: <?= s($n['docente_nombre'] ?? 'Por asignar') ?></span>
+                        </p>
+                        <p class="nota-desglose">
+                            <span>1.er Parcial (<?= PESO_PARCIAL_1 ?>%): <strong><?= (int) $n['parcial_1'] ?></strong></span>
+                            <span>2.do Parcial (<?= PESO_PARCIAL_2 ?>%): <strong><?= (int) $n['parcial_2'] ?></strong></span>
+                            <span>Final (<?= PESO_EXAMEN_FINAL ?>%): <strong><?= (int) $n['examen_final'] ?></strong></span>
                         </p>
                         <small class="nota">Publicada: <?= s($n['publicada_en']) ?></small>
                     </div>
@@ -100,7 +105,7 @@
                 </thead>
                 <tbody>
                     <?php foreach ($enCurso as $c): ?>
-                        <tr>
+                        <tr id="materia-<?= (int) $c['inscripcion_id'] ?>">
                             <td data-label="Módulo"><?= s($c['gestion']) ?> · Mód. <?= (int) $c['modulo_numero'] ?></td>
                             <td data-label="Materia"><?= s($c['materia_nombre']) ?></td>
                             <td data-label="Turno"><?= s($c['turno']) ?> (<?= s($c['aula']) ?>)</td>

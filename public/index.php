@@ -40,6 +40,7 @@ $router->post('/api/docente/enviar', [DocenteController::class, 'enviarAValidaci
 
 // Administrativo: panel, usuarios y validación/rectificación
 $router->get('/admin', [AdminController::class, 'index']);
+$router->post('/api/admin/reiniciar-bd', [AdminController::class, 'reiniciarBd']);
 $router->get('/admin/usuarios', [AdminController::class, 'usuarios']);
 $router->post('/api/admin/usuario', [AdminController::class, 'crearUsuario']);
 $router->post('/api/admin/usuario/actualizar', [AdminController::class, 'actualizarUsuario']);

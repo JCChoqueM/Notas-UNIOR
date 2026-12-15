@@ -339,16 +339,42 @@
 }
 
 .input-nota {
-  width: 8.5rem;
-  padding: 0.6rem 0.8rem;
+  width: 7.4rem;
+  padding: 0.55rem 0.6rem;
   border: 1px solid var(--border-strong);
   border-radius: var(--radius-sm);
-  font-size: 1.5rem;
+  font-size: 1.45rem;
   font-weight: 700;
   text-align: center;
   font-variant-numeric: tabular-nums;
   background: var(--bg-elevated);
   color: var(--text);
+}
+
+.nota-final-celda {
+  font-family: v.$fuente_headings;
+  font-size: 1.85rem;
+  color: var(--accent-text);
+  font-variant-numeric: tabular-nums;
+}
+
+.nota-desglose {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem 1.2rem;
+  margin: 0.5rem 0 0.35rem;
+  font-size: 1.32rem;
+  color: var(--text-secondary);
+}
+
+.btn-peligro-suave {
+  border-color: rgba(220, 38, 38, 0.35);
+  color: var(--danger-text);
+
+  &:hover {
+    background: var(--danger-soft);
+    border-color: var(--danger);
+  }
 }
 
 .acciones-barra-fija {
@@ -377,6 +403,15 @@
 
   @include m.tablet {
     grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+.grid-3 {
+  display: grid;
+  gap: 1rem;
+
+  @include m.tablet {
+    grid-template-columns: repeat(3, 1fr);
   }
 }
 

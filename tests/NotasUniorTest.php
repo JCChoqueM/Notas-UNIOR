@@ -132,9 +132,9 @@ final class NotasUniorTest extends TestCase
             $this->assertSame(200, $this->http('GET', '/admin', [], $jarAdmin)['status']);
         }
 
-        // Los 8 docentes del seeder (DOC-01..DOC-08)
+        // Los 2 docentes de 8.º semestre del seeder (DOC-01..DOC-02)
         $docentes = ActiveRecord::db()->query("SELECT codigo, email FROM usuarios WHERE rol = 'docente' ORDER BY codigo")->fetch_all(MYSQLI_ASSOC);
-        $this->assertCount(8, $docentes);
+        $this->assertCount(2, $docentes);
         foreach ($docentes as $doc) {
             [$jarDoc, , $resDoc] = $this->loginHttp($doc['email'], SeederUNIOR::PASSWORD_DEMO);
             $this->assertSame(302, $resDoc['status'], "Docente {$doc['codigo']} debería iniciar sesión");
@@ -142,8 +142,8 @@ final class NotasUniorTest extends TestCase
             $this->assertSame(200, $this->http('GET', '/docente', [], $jarDoc)['status']);
         }
 
-        // Estudiantes representativos de distintos semestres (por código y correo, con foto y sin foto)
-        foreach (['EST-001', 'diego.mamani@demo.test', 'EST-004', 'EST-009', 'EST-010', 'EST-011', 'EST-040'] as $identEst) {
+        // Estudiantes de 8.º semestre (por código y correo, con foto y con iniciales)
+        foreach (['EST-001', 'diego.mamani@demo.test', 'EST-003', 'EST-004', 'EST-006'] as $identEst) {
             [$jarEst, , $resEst] = $this->loginHttp($identEst, SeederUNIOR::PASSWORD_DEMO);
             $this->assertSame(302, $resEst['status'], "Estudiante {$identEst} debería iniciar sesión");
             $this->assertSame('/mis-calificaciones', $resEst['location']);
@@ -236,20 +236,29 @@ final class NotasUniorTest extends TestCase
         [$jarDoc] = $this->loginHttp($row['docente_email'], SeederUNIOR::PASSWORD_DEMO);
         $csrf = $this->obtenerCsrfDePanel($jarDoc, '/docente/oferta?id=' . $row['oferta_id']);
 
+        // 80*0.35 + 90*0.35 + 80*0.30 = 28 + 31.5 + 24 = 83.5 -> 84
         $res = $this->http('POST', '/api/docente/nota', [
             'csrf' => $csrf,
             'inscripcion_id' => $row['inscripcion_id'],
-            'valor' => '84',
+            'parcial_1' => '80',
+            'parcial_2' => '90',
+            'examen_final' => '80',
         ], $jarDoc);
 
         $this->assertSame(200, $res['status']);
         $json = json_decode($res['body'], true);
         $this->assertSame('exito', $json['tipo'] ?? '');
+        $this->assertSame(80, $json['nota']['parcial_1'] ?? null);
+        $this->assertSame(90, $json['nota']['parcial_2'] ?? null);
+        $this->assertSame(80, $json['nota']['examen_final'] ?? null);
         $this->assertSame(84, $json['nota']['valor'] ?? null);
         $this->assertSame('borrador', $json['nota']['estado'] ?? null);
 
         $guardada = Nota::where('inscripcion_id', (int) $row['inscripcion_id']);
         $this->assertNotFalse($guardada);
+        $this->assertSame(80, (int) $guardada->parcial_1);
+        $this->assertSame(90, (int) $guardada->parcial_2);
+        $this->assertSame(80, (int) $guardada->examen_final);
         $this->assertSame(84, (int) $guardada->valor);
     }
 
@@ -274,7 +283,9 @@ final class NotasUniorTest extends TestCase
             $res = $this->http('POST', '/api/docente/nota', [
                 'csrf' => $csrf,
                 'inscripcion_id' => $row['inscripcion_id'],
-                'valor' => $invalido,
+                'parcial_1' => $invalido,
+                'parcial_2' => '70',
+                'examen_final' => '75',
             ], $jarDoc);
             $this->assertSame(400, $res['status'], "Valor inválido {$invalido} debió rechazarse");
             $json = json_decode($res['body'], true);
@@ -284,7 +295,7 @@ final class NotasUniorTest extends TestCase
 
     public function test_pf07_consulta_individual_estudiante(): void
     {
-        foreach (['EST-001', 'EST-004', 'EST-009', 'EST-010', 'EST-011'] as $codigo) {
+        foreach (['EST-001', 'EST-002', 'EST-003', 'EST-004', 'EST-005', 'EST-006'] as $codigo) {
             [$jarEst] = $this->loginHttp($codigo, SeederUNIOR::PASSWORD_DEMO);
             $res = $this->http('GET', '/mis-calificaciones', [], $jarEst);
             $this->assertSame(200, $res['status']);
@@ -335,14 +346,20 @@ final class NotasUniorTest extends TestCase
     {
         $db = ActiveRecord::db();
         $notaPub = $db->query(
-            "SELECT id, valor, valor_original FROM notas WHERE estado = 'publicada' AND valor < 95 LIMIT 1"
+            "SELECT id, parcial_1, parcial_2, examen_final, valor, valor_original
+             FROM notas
+             WHERE estado = 'publicada' AND examen_final <= 85
+             LIMIT 1"
         )->fetch_assoc();
         $this->assertNotNull($notaPub);
 
         $notaId = (int) $notaPub['id'];
         $anterior = (int) $notaPub['valor'];
         $originalEsperado = $notaPub['valor_original'] !== null ? (int) $notaPub['valor_original'] : $anterior;
-        $nuevo = $anterior + 3;
+        $p1 = (int) $notaPub['parcial_1'];
+        $p2 = (int) $notaPub['parcial_2'];
+        $efNuevo = min(100, (int) $notaPub['examen_final'] + 15);
+        $nuevo = Nota::calcularFinal($p1, $p2, $efNuevo);
 
         [$jarAdmin] = $this->loginHttp('admin@demo.test', SeederUNIOR::PASSWORD_DEMO);
         $csrf = $this->obtenerCsrfDePanel($jarAdmin, '/admin/validacion');
@@ -351,7 +368,9 @@ final class NotasUniorTest extends TestCase
         $sinMotivo = $this->http('POST', '/api/admin/nota/rectificar', [
             'csrf' => $csrf,
             'nota_id' => $notaId,
-            'valor' => $nuevo,
+            'parcial_1' => $p1,
+            'parcial_2' => $p2,
+            'examen_final' => $efNuevo,
             'motivo' => '',
         ], $jarAdmin);
         $this->assertSame(400, $sinMotivo['status']);
@@ -360,12 +379,15 @@ final class NotasUniorTest extends TestCase
         $conMotivo = $this->http('POST', '/api/admin/nota/rectificar', [
             'csrf' => $csrf,
             'nota_id' => $notaId,
-            'valor' => $nuevo,
+            'parcial_1' => $p1,
+            'parcial_2' => $p2,
+            'examen_final' => $efNuevo,
             'motivo' => 'Recalificación de examen final aprobada por Dirección',
         ], $jarAdmin);
         $this->assertSame(200, $conMotivo['status']);
 
         $actualizada = Nota::find($notaId);
+        $this->assertSame($efNuevo, (int) $actualizada->examen_final);
         $this->assertSame($nuevo, (int) $actualizada->valor);
         $this->assertSame($originalEsperado, (int) $actualizada->valor_original);
 
@@ -424,13 +446,15 @@ final class NotasUniorTest extends TestCase
 
         $insId = (int) $row['inscripcion_id'];
 
-        // Docente carga nota (borrador) y la envía a validación (enviada)
+        // Docente carga nota (borrador: 70*0.35 + 80*0.35 + 80*0.30 = 24.5 + 28 + 24 = 76.5 -> 77) y la envía a validación
         [$jarDoc] = $this->loginHttp($row['doc_email'], SeederUNIOR::PASSWORD_DEMO);
         $csrfDoc = $this->obtenerCsrfDePanel($jarDoc, '/docente/oferta?id=' . $row['oferta_id']);
         $rCarga = $this->http('POST', '/api/docente/nota', [
             'csrf' => $csrfDoc,
             'inscripcion_id' => $insId,
-            'valor' => '77',
+            'parcial_1' => '70',
+            'parcial_2' => '80',
+            'examen_final' => '80',
         ], $jarDoc);
         $this->assertSame(200, $rCarga['status']);
         $notaId = (int) json_decode($rCarga['body'], true)['nota']['id'];
@@ -500,7 +524,9 @@ final class NotasUniorTest extends TestCase
         $res = $this->http('POST', '/api/docente/nota', [
             'csrf' => $csrf,
             'inscripcion_id' => $ajena['inscripcion_id'],
-            'valor' => '90',
+            'parcial_1' => '90',
+            'parcial_2' => '90',
+            'examen_final' => '90',
         ], $jarDoc);
         $this->assertSame(403, $res['status']);
     }
@@ -565,21 +591,23 @@ final class NotasUniorTest extends TestCase
         ActiveRecord::db()->query("DELETE FROM intentos_login WHERE clave = '" . strtolower($codigo) . "'");
     }
 
-    public function test_extra_seeder_anexo_g_sin_choques_y_estados(): void
+    public function test_extra_seeder_octavo_semestre_sin_choques_y_estados(): void
     {
         $db = ActiveRecord::db();
         $totalOfertas = (int) $db->query("SELECT COUNT(*) AS n FROM ofertas")->fetch_assoc()['n'];
-        $this->assertSame(48, $totalOfertas);
+        $this->assertSame(6, $totalOfertas);
+
+        $semestresDistintos = (int) $db->query("SELECT COUNT(*) AS n FROM materias WHERE semestre != 8")->fetch_assoc()['n'];
+        $this->assertSame(0, $semestresDistintos, 'Todas las materias demo deben ser de 8.º semestre');
 
         $auditoria = $db->query(
             "SELECT o.docente_id FROM ofertas o JOIN materias m ON m.id = o.materia_id WHERE m.nombre = 'AUDITORIA DE SISTEMAS'"
         )->fetch_assoc();
         $this->assertNull($auditoria['docente_id']);
 
-        $taller = $db->query(
-            "SELECT o.fecha_cierre FROM ofertas o JOIN materias m ON m.id = o.materia_id WHERE m.nombre = 'TALLER DE GRADO'"
-        )->fetch_assoc();
-        $this->assertSame('2026-12-23', $taller['fecha_cierre']);
+        $enviadas = (int) $db->query("SELECT COUNT(*) AS n FROM notas WHERE estado = 'enviada'")->fetch_assoc()['n'];
+        $this->assertGreaterThanOrEqual(4, $enviadas);
+        $this->assertLessThanOrEqual(10, $enviadas, 'La bandeja de validación demo debe ser manejable (no >40)');
 
         // Verificar que ningún docente tiene choques de horario en ningún módulo
         $choques = (int) $db->query(
@@ -599,21 +627,21 @@ final class NotasUniorTest extends TestCase
     {
         $db = ActiveRecord::db();
 
-        // 1. Verificar los 8 docentes (DOC-01..DOC-08), sus fotos y sus ofertas asignadas
+        // 1. Verificar los 2 docentes de 8.º semestre (DOC-01..DOC-02), fotos, ofertas y menú desplegable lateral
         $docentes = $db->query(
             "SELECT id, codigo, nombre, email, foto
              FROM usuarios
              WHERE rol = 'docente' AND codigo LIKE 'DOC-%'
              ORDER BY codigo"
         )->fetch_all(MYSQLI_ASSOC);
-        $this->assertCount(8, $docentes);
+        $this->assertCount(2, $docentes);
 
         foreach ($docentes as $doc) {
             $this->assertNotNull(Usuario::resolverRutaFoto($doc['foto']), "Falta foto de {$doc['codigo']}");
             $ofertasDoc = $db->query(
                 "SELECT id FROM ofertas WHERE docente_id = " . (int) $doc['id'] . " ORDER BY id"
             )->fetch_all(MYSQLI_ASSOC);
-            $this->assertNotEmpty($ofertasDoc, "{$doc['codigo']} debe tener ofertas asignadas");
+            $this->assertGreaterThanOrEqual(2, count($ofertasDoc), "{$doc['codigo']} debe tener al menos 2 ofertas");
 
             $otraOferta = $db->query(
                 "SELECT id FROM ofertas WHERE docente_id IS NOT NULL AND docente_id != " . (int) $doc['id'] . " LIMIT 1"
@@ -621,6 +649,10 @@ final class NotasUniorTest extends TestCase
             $this->assertNotNull($otraOferta);
 
             [$jarDoc] = $this->loginHttp($doc['email'], SeederUNIOR::PASSWORD_DEMO);
+            $panelDoc = $this->http('GET', '/docente', [], $jarDoc);
+            $this->assertSame(200, $panelDoc['status']);
+            $this->assertStringContainsString('sidebar-sublista', $panelDoc['body']);
+
             $propia = $this->http('GET', '/docente/oferta?id=' . $ofertasDoc[0]['id'], [], $jarDoc);
             $this->assertSame(200, $propia['status'], "{$doc['codigo']} debe poder abrir su oferta");
 
@@ -628,41 +660,67 @@ final class NotasUniorTest extends TestCase
             $this->assertSame(302, $ajena['status'], "{$doc['codigo']} no debe abrir oferta de otro docente");
         }
 
-        // 2. Verificar los 40 estudiantes (EST-001..EST-040), fotos/iniciales, semestre y notas publicadas
+        // 2. Verificar los 6 estudiantes de 8.º semestre (EST-001..EST-006), fotos/iniciales, menú lateral y notas publicadas
         $estudiantes = $db->query(
             "SELECT id, codigo, nombre, email, semestre, foto
              FROM usuarios
              WHERE rol = 'estudiante' AND codigo REGEXP '^EST-[0-9]{3}$'
              ORDER BY codigo"
         )->fetch_all(MYSQLI_ASSOC);
-        $this->assertCount(40, $estudiantes);
+        $this->assertCount(6, $estudiantes);
 
         foreach ($estudiantes as $idx => $est) {
             $num = $idx + 1;
             $this->assertSame(sprintf('EST-%03d', $num), $est['codigo']);
-            $this->assertGreaterThanOrEqual(1, (int) $est['semestre']);
-            $this->assertLessThanOrEqual(9, (int) $est['semestre']);
+            $this->assertSame(8, (int) $est['semestre'], "{$est['codigo']} debe pertenecer al 8.º semestre");
 
-            if ($num <= 10) {
+            if ($num <= 5) {
                 $this->assertNotNull(Usuario::resolverRutaFoto($est['foto']), "Falta foto de {$est['codigo']}");
             } else {
                 $this->assertNull($est['foto'], "{$est['codigo']} debe usar iniciales");
             }
 
-            // Todas sus inscripciones corresponden a materias de su mismo semestre
             $desfase = (int) $db->query(
                 "SELECT COUNT(*) AS n
                  FROM inscripciones i
                  JOIN ofertas o ON o.id = i.oferta_id
                  JOIN materias m ON m.id = o.materia_id
-                 WHERE i.estudiante_id = " . (int) $est['id'] . " AND m.semestre != " . (int) $est['semestre']
+                 WHERE i.estudiante_id = " . (int) $est['id'] . " AND m.semestre != 8"
             )->fetch_assoc()['n'];
             $this->assertSame(0, $desfase, "{$est['codigo']} tiene inscripciones de otro semestre");
 
-            // Cada estudiante tiene al menos 1 calificación oficial publicada
             $pub = Nota::publicadasDeEstudiante((int) $est['id']);
-            $this->assertNotEmpty($pub, "{$est['codigo']} (Sem. {$est['semestre']}) debe tener al menos una nota publicada");
+            $this->assertNotEmpty($pub, "{$est['codigo']} debe tener al menos una nota publicada");
+
+            [$jarEst] = $this->loginHttp($est['codigo'], SeederUNIOR::PASSWORD_DEMO);
+            $panelEst = $this->http('GET', '/mis-calificaciones', [], $jarEst);
+            $this->assertSame(200, $panelEst['status']);
+            $this->assertStringContainsString('sidebar-sublista', $panelEst['body']);
         }
+    }
+
+    public function test_extra_reinicio_bd_por_administrativo(): void
+    {
+        // Estudiante no puede reiniciar la BD
+        [$jarEst] = $this->loginHttp('EST-001', SeederUNIOR::PASSWORD_DEMO);
+        $csrfEst = $this->obtenerCsrfDePanel($jarEst, '/mis-calificaciones');
+        $denegado = $this->http('POST', '/api/admin/reiniciar-bd', ['csrf' => $csrfEst], $jarEst);
+        $this->assertSame(403, $denegado['status']);
+
+        // Administrativo reinicia la BD y conserva sesión activa
+        [$jarAdmin] = $this->loginHttp('admin@demo.test', SeederUNIOR::PASSWORD_DEMO);
+        $csrfAdmin = $this->obtenerCsrfDePanel($jarAdmin, '/admin');
+
+        $res = $this->http('POST', '/api/admin/reiniciar-bd', ['csrf' => $csrfAdmin], $jarAdmin);
+        $this->assertSame(200, $res['status']);
+        $json = json_decode($res['body'], true);
+        $this->assertSame('exito', $json['tipo'] ?? '');
+        $this->assertSame(6, (int) ($json['resumen']['ofertas'] ?? 0));
+
+        // La sesión del administrativo debe seguir válida tras el reinicio
+        $panel = $this->http('GET', '/admin', [], $jarAdmin);
+        $this->assertSame(200, $panel['status']);
+        $this->assertStringContainsString('Reiniciar BD a datos por defecto', $panel['body']);
     }
 
     public function test_extra_acceso_rapido_login_coincide_con_bd(): void

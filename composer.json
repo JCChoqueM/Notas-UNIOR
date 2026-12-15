@@ -7,8 +7,8 @@
             "MVC\\" : "./",
             "Controllers\\" : "./controllers",
             "Model\\" : "./models",
-            "Classes\\" : "./classes"
-
+            "Classes\\" : "./classes",
+            "Database\\Seeders\\" : "./database/seeders"
         }
     },
     "require": {

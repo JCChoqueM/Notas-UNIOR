@@ -7,12 +7,18 @@ $homeHref = match ($rol) {
 };
 
 $pendientesValidacion = 0;
+$materiasNav = [];
+$yoNav = (int) ($_SESSION['id'] ?? 0);
 if ($rol === 'administrativo') {
     $r = \Model\ActiveRecord::db()->query("SELECT COUNT(*) AS n FROM notas WHERE estado = 'enviada'");
     if ($r) {
         $pendientesValidacion = (int) ($r->fetch_assoc()['n'] ?? 0);
         $r->free();
     }
+} elseif ($rol === 'docente' && $yoNav > 0) {
+    $materiasNav = \Model\Oferta::listarDetalladas(null, $yoNav);
+} elseif ($rol === 'estudiante' && $yoNav > 0) {
+    $materiasNav = \Model\Inscripcion::deEstudianteParaNav($yoNav);
 }
 ?>
 <aside class="sidebar" id="sidebar" aria-label="Navegación principal">
@@ -62,15 +68,64 @@ if ($rol === 'administrativo') {
                 <span>Reportes</span>
             </a>
         <?php elseif ($rol === 'docente'): ?>
-            <a class="<?= ($titulo === 'Mis Materias' || !empty($oferta)) ? 'activo' : '' ?>" href="/docente">
+            <a class="<?= ($titulo === 'Mis Materias') ? 'activo' : '' ?>" href="/docente">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
                 <span>Mis Materias</span>
             </a>
+            <?php if (!empty($materiasNav)):
+                $ofertaActivaId = (int) ($oferta['id'] ?? ($_GET['id'] ?? 0));
+                $abiertoDoc = !empty($oferta);
+            ?>
+                <div class="sidebar-grupo <?= $abiertoDoc ? 'abierto' : '' ?>">
+                    <button type="button" class="sidebar-grupo-btn" data-toggle-sublista aria-expanded="<?= $abiertoDoc ? 'true' : 'false' ?>">
+                        <span>Desplegar materias</span>
+                        <span class="insignia-num"><?= count($materiasNav) ?></span>
+                        <svg class="chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
+                    </button>
+                    <div class="sidebar-sublista" <?= $abiertoDoc ? '' : 'hidden' ?>>
+                        <?php foreach ($materiasNav as $mNav):
+                            $oid = (int) $mNav['id'];
+                        ?>
+                            <a href="/docente/oferta?id=<?= $oid ?>" class="<?= $ofertaActivaId === $oid ? 'activo' : '' ?>">
+                                <i class="sub-dot" data-color="<?= s($mNav['materia_color'] ?? '#ee8c00') ?>" aria-hidden="true"></i>
+                                <span class="sub-texto">
+                                    <strong><?= s($mNav['materia_nombre']) ?></strong>
+                                    <small>Mód. <?= (int) $mNav['modulo_numero'] ?> · <?= s($mNav['turno']) ?></small>
+                                </span>
+                            </a>
+                        <?php endforeach; ?>
+                    </div>
+                </div>
+            <?php endif; ?>
         <?php else: ?>
             <a class="<?= ($titulo === 'Mis Calificaciones') ? 'activo' : '' ?>" href="/mis-calificaciones">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
                 <span>Mis Calificaciones</span>
             </a>
+            <?php if (!empty($materiasNav)):
+                $abiertoEst = ($titulo === 'Mis Calificaciones');
+            ?>
+                <div class="sidebar-grupo <?= $abiertoEst ? 'abierto' : '' ?>">
+                    <button type="button" class="sidebar-grupo-btn" data-toggle-sublista aria-expanded="<?= $abiertoEst ? 'true' : 'false' ?>">
+                        <span>Mis Materias</span>
+                        <span class="insignia-num"><?= count($materiasNav) ?></span>
+                        <svg class="chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
+                    </button>
+                    <div class="sidebar-sublista" <?= $abiertoEst ? '' : 'hidden' ?>>
+                        <?php foreach ($materiasNav as $mNav):
+                            $publicada = ($mNav['nota_estado'] ?? '') === 'publicada';
+                        ?>
+                            <a href="/mis-calificaciones?modulo=<?= (int) $mNav['modulo_id'] ?>#materia-<?= (int) $mNav['inscripcion_id'] ?>">
+                                <i class="sub-dot" data-color="<?= s($mNav['materia_color'] ?? '#ee8c00') ?>" aria-hidden="true"></i>
+                                <span class="sub-texto">
+                                    <strong><?= s($mNav['materia_nombre']) ?></strong>
+                                    <small>Mód. <?= (int) $mNav['modulo_numero'] ?> · <?= $publicada ? 'Nota: ' . (int) $mNav['valor'] : 'En curso' ?></small>
+                                </span>
+                            </a>
+                        <?php endforeach; ?>
+                    </div>
+                </div>
+            <?php endif; ?>
         <?php endif; ?>
 
         <a class="<?= ($titulo === 'Perfil' || $titulo === 'Cambiar Contraseña') ? 'activo' : '' ?>" href="/perfil">

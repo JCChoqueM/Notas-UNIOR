@@ -65,11 +65,11 @@
                     : 'unior2026';
                 $usuariosDemo = [
                     ['rol' => 'Administrativo', 'clase' => 'rol-admin', 'nombre' => 'Coordinación Académica', 'identificador' => 'admin@demo.test'],
-                    ['rol' => 'Docente', 'clase' => 'rol-docente', 'nombre' => 'Marcelo Vargas', 'identificador' => 'marcelo.vargas@demo.test'],
-                    ['rol' => 'Docente', 'clase' => 'rol-docente', 'nombre' => 'Patricia Colque', 'identificador' => 'patricia.colque@demo.test'],
-                    ['rol' => 'Estudiante', 'clase' => 'rol-est', 'nombre' => 'Diego Mamani', 'identificador' => 'EST-001'],
-                    ['rol' => 'Estudiante', 'clase' => 'rol-est', 'nombre' => 'Camila Flores', 'identificador' => 'EST-004'],
-                    ['rol' => 'Estudiante', 'clase' => 'rol-est', 'nombre' => 'Fabiola Zurita', 'identificador' => 'EST-009'],
+                    ['rol' => 'Docente (8.º)', 'clase' => 'rol-docente', 'nombre' => 'Marcelo Vargas', 'identificador' => 'marcelo.vargas@demo.test'],
+                    ['rol' => 'Docente (8.º)', 'clase' => 'rol-docente', 'nombre' => 'Patricia Colque', 'identificador' => 'patricia.colque@demo.test'],
+                    ['rol' => 'Estudiante (8.º)', 'clase' => 'rol-est', 'nombre' => 'Diego Mamani', 'identificador' => 'EST-001'],
+                    ['rol' => 'Estudiante (8.º)', 'clase' => 'rol-est', 'nombre' => 'Andrea Poma', 'identificador' => 'EST-003'],
+                    ['rol' => 'Estudiante (8.º)', 'clase' => 'rol-est', 'nombre' => 'Pilar Saavedra', 'identificador' => 'EST-006'],
                 ];
                 ?>
                 <div class="demo-acceso" aria-label="Autocompletar usuarios de prueba">

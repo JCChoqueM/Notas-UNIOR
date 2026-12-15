@@ -2,6 +2,7 @@
 
 namespace Controllers;
 
+use Database\Seeders\SeederUNIOR;
 use Model\ActiveRecord;
 use Model\AuditoriaNota;
 use Model\Modulo;
@@ -270,9 +271,12 @@ class AdminController
         verificarCsrf(true);
 
         $notaId = (int) self::texto('nota_id');
+        $p1 = $_POST['parcial_1'] ?? null;
+        $p2 = $_POST['parcial_2'] ?? null;
+        $ef = $_POST['examen_final'] ?? null;
         $valor = self::texto('valor');
         $motivo = self::texto('motivo');
-        $res = Nota::rectificar($notaId, $valor, $motivo, (int) $_SESSION['id']);
+        $res = Nota::rectificar($notaId, $p1, $p2, $ef, $motivo, (int) $_SESSION['id'], $valor);
         responderJson([
             'tipo' => $res['ok'] ? 'exito' : 'error',
             'mensaje' => $res['mensaje'],
@@ -280,6 +284,36 @@ class AdminController
             'valor_nuevo' => $res['valor_nuevo'] ?? null,
             'valor_original' => $res['valor_original'] ?? null,
         ], $res['codigo']);
+    }
+
+    public static function reiniciarBd()
+    {
+        isAdministrativo(true);
+        verificarCsrf(true);
+
+        try {
+            if (!class_exists(SeederUNIOR::class)) {
+                require_once __DIR__ . '/../database/seeders/SeederUNIOR.php';
+            }
+            $resumen = SeederUNIOR::ejecutar(true);
+            $admin = Usuario::buscarPorIdentificador('admin@demo.test');
+            if ($admin) {
+                $_SESSION['id'] = (int) $admin->id;
+                $_SESSION['nombre'] = $admin->nombre;
+                $_SESSION['rol'] = $admin->rol;
+                $_SESSION['debe_cambiar_password'] = false;
+            }
+            responderJson([
+                'tipo' => 'exito',
+                'mensaje' => 'Base de datos reiniciada a los datos de demostración (8.º semestre).',
+                'resumen' => $resumen,
+            ]);
+        } catch (\Throwable $e) {
+            responderJson([
+                'tipo' => 'error',
+                'mensaje' => 'No se pudo reiniciar la base de datos.',
+            ], 500);
+        }
     }
 
     public static function historialNota()

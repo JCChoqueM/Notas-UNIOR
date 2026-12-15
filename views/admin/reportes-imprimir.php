@@ -29,12 +29,15 @@
 
     <table class="tabla-impresion">
         <?php if ($tipo === 'acta'): ?>
-            <thead><tr><th>Código</th><th>Estudiante</th><th>Nota</th><th>Estado</th><th>Resultado</th><th>Publicada</th></tr></thead>
+            <thead><tr><th>Código</th><th>Estudiante</th><th>1P (35%)</th><th>2P (35%)</th><th>EF (30%)</th><th>Final</th><th>Estado</th><th>Resultado</th><th>Publicada</th></tr></thead>
             <tbody>
                 <?php foreach ($datos as $f): $val = $f['valor'] !== null ? (int) $f['valor'] : null; ?>
                     <tr>
                         <td><?= s($f['estudiante_codigo'] ?? '—') ?></td>
                         <td><?= s($f['estudiante_nombre']) ?></td>
+                        <td><?= $f['parcial_1'] !== null ? (int) $f['parcial_1'] : '—' ?></td>
+                        <td><?= $f['parcial_2'] !== null ? (int) $f['parcial_2'] : '—' ?></td>
+                        <td><?= $f['examen_final'] !== null ? (int) $f['examen_final'] : '—' ?></td>
                         <td><strong><?= $val !== null ? $val : '—' ?></strong></td>
                         <td><?= s($f['estado'] ?? 'sin_cargar') ?></td>
                         <td><?= $val === null ? 'Pendiente' : ($val >= NOTA_APROBACION ? 'Aprobado' : 'Reprobado') ?></td>
@@ -43,7 +46,7 @@
                 <?php endforeach; ?>
             </tbody>
         <?php elseif ($tipo === 'historial'): ?>
-            <thead><tr><th>Gestión</th><th>Módulo</th><th>Materia</th><th>Docente</th><th>Nota</th><th>Estado</th><th>Resultado</th></tr></thead>
+            <thead><tr><th>Gestión</th><th>Módulo</th><th>Materia</th><th>Docente</th><th>1P / 2P / EF</th><th>Final</th><th>Estado</th><th>Resultado</th></tr></thead>
             <tbody>
                 <?php foreach ($datos as $f): $val = $f['valor'] !== null ? (int) $f['valor'] : null; ?>
                     <tr>
@@ -51,6 +54,7 @@
                         <td>Módulo <?= (int) $f['modulo_numero'] ?></td>
                         <td><?= s($f['materia_nombre']) ?></td>
                         <td><?= s($f['docente_nombre'] ?? 'Por asignar') ?></td>
+                        <td><?= $val !== null ? (int) $f['parcial_1'] . ' / ' . (int) $f['parcial_2'] . ' / ' . (int) $f['examen_final'] : '—' ?></td>
                         <td><strong><?= $val !== null ? $val : '—' ?></strong></td>
                         <td><?= s($f['estado'] ?? 'sin_cargar') ?></td>
                         <td><?= $val === null ? 'Pendiente' : ($val >= NOTA_APROBACION ? 'Aprobado' : 'Reprobado') ?></td>

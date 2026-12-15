@@ -83,7 +83,10 @@
                     <tr>
                         <th>Código</th>
                         <th>Estudiante</th>
-                        <th>Nota</th>
+                        <th>1P (35%)</th>
+                        <th>2P (35%)</th>
+                        <th>EF (30%)</th>
+                        <th>Final</th>
                         <th>Estado</th>
                         <th>Resultado</th>
                         <th>Publicada</th>
@@ -91,7 +94,7 @@
                 </thead>
                 <tbody>
                     <?php if (empty($datos)): ?>
-                        <tr><td colspan="6">Sin registros para esta oferta.</td></tr>
+                        <tr><td colspan="9">Sin registros para esta oferta.</td></tr>
                     <?php else: ?>
                         <?php foreach ($datos as $f):
                             $val = $f['valor'] !== null ? (int) $f['valor'] : null;
@@ -99,7 +102,10 @@
                             <tr>
                                 <td data-label="Código"><code><?= s($f['estudiante_codigo'] ?? '—') ?></code></td>
                                 <td data-label="Estudiante"><?= s($f['estudiante_nombre']) ?></td>
-                                <td data-label="Nota"><strong><?= $val !== null ? $val : '—' ?></strong></td>
+                                <td data-label="1P (35%)"><?= $f['parcial_1'] !== null ? (int) $f['parcial_1'] : '—' ?></td>
+                                <td data-label="2P (35%)"><?= $f['parcial_2'] !== null ? (int) $f['parcial_2'] : '—' ?></td>
+                                <td data-label="EF (30%)"><?= $f['examen_final'] !== null ? (int) $f['examen_final'] : '—' ?></td>
+                                <td data-label="Final"><strong><?= $val !== null ? $val : '—' ?></strong></td>
                                 <td data-label="Estado"><?= s($f['estado'] ?? 'sin_cargar') ?></td>
                                 <td data-label="Resultado"><?= $val === null ? 'Pendiente' : ($val >= NOTA_APROBACION ? 'Aprobado' : 'Reprobado') ?></td>
                                 <td data-label="Publicada"><?= s($f['publicada_en'] ?? '—') ?></td>
@@ -115,14 +121,15 @@
                         <th>Módulo</th>
                         <th>Materia</th>
                         <th>Docente</th>
-                        <th>Nota</th>
+                        <th>1P / 2P / EF</th>
+                        <th>Final</th>
                         <th>Estado</th>
                         <th>Resultado</th>
                     </tr>
                 </thead>
                 <tbody>
                     <?php if (empty($datos)): ?>
-                        <tr><td colspan="6">El estudiante no tiene inscripciones registradas.</td></tr>
+                        <tr><td colspan="7">El estudiante no tiene inscripciones registradas.</td></tr>
                     <?php else: ?>
                         <?php foreach ($datos as $f):
                             $val = $f['valor'] !== null ? (int) $f['valor'] : null;
@@ -131,7 +138,8 @@
                                 <td data-label="Módulo"><?= s($f['gestion']) ?> · Mód. <?= (int) $f['modulo_numero'] ?></td>
                                 <td data-label="Materia"><?= (int) $f['semestre'] ?>.º · <?= s($f['materia_nombre']) ?></td>
                                 <td data-label="Docente"><?= s($f['docente_nombre'] ?? 'Por asignar') ?></td>
-                                <td data-label="Nota"><strong><?= $val !== null ? $val : '—' ?></strong></td>
+                                <td data-label="1P / 2P / EF"><?= $val !== null ? (int) $f['parcial_1'] . ' / ' . (int) $f['parcial_2'] . ' / ' . (int) $f['examen_final'] : '—' ?></td>
+                                <td data-label="Final"><strong><?= $val !== null ? $val : '—' ?></strong></td>
                                 <td data-label="Estado"><?= s($f['estado'] ?? 'sin_cargar') ?></td>
                                 <td data-label="Resultado"><?= $val === null ? 'Pendiente' : ($val >= NOTA_APROBACION ? 'Aprobado' : 'Reprobado') ?></td>
                             </tr>

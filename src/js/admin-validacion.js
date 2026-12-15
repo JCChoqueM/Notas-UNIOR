@@ -48,7 +48,10 @@ document.addEventListener('click', async (e) => {
     document.querySelector('#rec-estudiante').textContent = btnRectificar.dataset.estudiante || '';
     document.querySelector('#rec-materia').textContent = btnRectificar.dataset.materia || '';
     document.querySelector('#rec-actual').textContent = btnRectificar.dataset.valor || '';
-    document.querySelector('#rec-valor').value = btnRectificar.dataset.valor || '';
+    document.querySelector('#rec-p1').value = btnRectificar.dataset.p1 || '';
+    document.querySelector('#rec-p2').value = btnRectificar.dataset.p2 || '';
+    document.querySelector('#rec-ef').value = btnRectificar.dataset.ef || '';
+    document.querySelector('#rec-preview').textContent = btnRectificar.dataset.valor || '—';
     dlgRectificar.showModal();
     return;
   }
@@ -80,6 +83,19 @@ formObservar?.addEventListener('submit', async (e) => {
     dlgObservar.close();
     setTimeout(() => location.reload(), 500);
   }
+});
+
+formRectificar?.addEventListener('input', () => {
+  const p1 = Number(document.querySelector('#rec-p1')?.value);
+  const p2 = Number(document.querySelector('#rec-p2')?.value);
+  const ef = Number(document.querySelector('#rec-ef')?.value);
+  const prev = document.querySelector('#rec-preview');
+  if (!prev) return;
+  if ([p1, p2, ef].some((n) => Number.isNaN(n) || n < 0 || n > 100)) {
+    prev.textContent = '—';
+    return;
+  }
+  prev.textContent = String(Math.round((p1 * 35 + p2 * 35 + ef * 30) / 100));
 });
 
 formRectificar?.addEventListener('submit', async (e) => {

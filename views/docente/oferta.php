@@ -14,7 +14,10 @@
             <span>Aula <?= s($oferta['aula']) ?></span>
             <span>Cierre: <?= s($oferta['fecha_cierre']) ?></span>
         </p>
-        <p class="nota">Escala: <?= NOTA_MIN ?> a <?= NOTA_MAX ?> (nota mínima de aprobación: <?= NOTA_APROBACION ?>). Solo se pueden editar notas en borrador u observadas.</p>
+        <p class="nota">
+            Ponderación: <strong>1.er Parcial <?= PESO_PARCIAL_1 ?>%</strong> · <strong>2.do Parcial <?= PESO_PARCIAL_2 ?>%</strong> · <strong>Examen Final <?= PESO_EXAMEN_FINAL ?>%</strong>.
+            Escala <?= NOTA_MIN ?>–<?= NOTA_MAX ?> (aprobado ≥ <?= NOTA_APROBACION ?>). Solo editables en borrador u observadas.
+        </p>
     </div>
 
     <?php if (empty($inscritos)): ?>
@@ -30,7 +33,10 @@
                         <tr>
                             <th>Código</th>
                             <th>Estudiante</th>
-                            <th>Nota (0–100)</th>
+                            <th>1.er Parcial (<?= PESO_PARCIAL_1 ?>%)</th>
+                            <th>2.do Parcial (<?= PESO_PARCIAL_2 ?>%)</th>
+                            <th>Final (<?= PESO_EXAMEN_FINAL ?>%)</th>
+                            <th>Nota Final</th>
                             <th>Estado</th>
                             <th>Observación</th>
                             <th>Acción</th>
@@ -59,24 +65,59 @@
                                 'publicada' => 'Publicada',
                                 default => 'Sin cargar',
                             };
+                            $insId = (int) $est['inscripcion_id'];
+                            $tieneNota = $est['valor'] !== null;
                         ?>
-                            <tr data-inscripcion-id="<?= (int) $est['inscripcion_id'] ?>">
+                            <tr data-inscripcion-id="<?= $insId ?>">
                                 <td data-label="Código"><code><?= s($est['estudiante_codigo'] ?? '—') ?></code></td>
                                 <td data-label="Estudiante"><?= s($est['estudiante_nombre']) ?></td>
-                                <td data-label="Nota (0–100)">
+                                <td data-label="1.er Parcial (<?= PESO_PARCIAL_1 ?>%)">
                                     <?php if ($editable): ?>
                                         <input
                                             type="number"
-                                            class="input-nota"
-                                            name="notas[<?= (int) $est['inscripcion_id'] ?>]"
+                                            class="input-nota js-p1"
+                                            name="notas[<?= $insId ?>][parcial_1]"
                                             min="<?= NOTA_MIN ?>"
                                             max="<?= NOTA_MAX ?>"
                                             step="1"
-                                            value="<?= $est['valor'] !== null ? (int) $est['valor'] : '' ?>"
+                                            value="<?= $tieneNota ? (int) $est['parcial_1'] : '' ?>"
                                             placeholder="0–100">
                                     <?php else: ?>
-                                        <strong><?= (int) $est['valor'] ?></strong>
+                                        <span><?= (int) $est['parcial_1'] ?></span>
                                     <?php endif; ?>
+                                </td>
+                                <td data-label="2.do Parcial (<?= PESO_PARCIAL_2 ?>%)">
+                                    <?php if ($editable): ?>
+                                        <input
+                                            type="number"
+                                            class="input-nota js-p2"
+                                            name="notas[<?= $insId ?>][parcial_2]"
+                                            min="<?= NOTA_MIN ?>"
+                                            max="<?= NOTA_MAX ?>"
+                                            step="1"
+                                            value="<?= $tieneNota ? (int) $est['parcial_2'] : '' ?>"
+                                            placeholder="0–100">
+                                    <?php else: ?>
+                                        <span><?= (int) $est['parcial_2'] ?></span>
+                                    <?php endif; ?>
+                                </td>
+                                <td data-label="Final (<?= PESO_EXAMEN_FINAL ?>%)">
+                                    <?php if ($editable): ?>
+                                        <input
+                                            type="number"
+                                            class="input-nota js-ef"
+                                            name="notas[<?= $insId ?>][examen_final]"
+                                            min="<?= NOTA_MIN ?>"
+                                            max="<?= NOTA_MAX ?>"
+                                            step="1"
+                                            value="<?= $tieneNota ? (int) $est['examen_final'] : '' ?>"
+                                            placeholder="0–100">
+                                    <?php else: ?>
+                                        <span><?= (int) $est['examen_final'] ?></span>
+                                    <?php endif; ?>
+                                </td>
+                                <td data-label="Nota Final">
+                                    <strong class="nota-final-celda js-nota-final"><?= $tieneNota ? (int) $est['valor'] : '—' ?></strong>
                                 </td>
                                 <td data-label="Estado">
                                     <span class="est <?= $badgeClase ?> js-estado-badge"><?= $badgeTexto ?></span>
@@ -90,7 +131,7 @@
                                 </td>
                                 <td data-label="Acción">
                                     <?php if ($editable): ?>
-                                        <button type="button" class="btn-sec btn-sm js-guardar-nota" data-inscripcion-id="<?= (int) $est['inscripcion_id'] ?>">
+                                        <button type="button" class="btn-sec btn-sm js-guardar-nota" data-inscripcion-id="<?= $insId ?>">
                                             Guardar
                                         </button>
                                     <?php else: ?>

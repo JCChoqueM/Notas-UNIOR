@@ -111,6 +111,9 @@ CREATE TABLE `inscripciones` (
 CREATE TABLE `notas` (
   `id` int unsigned NOT NULL AUTO_INCREMENT,
   `inscripcion_id` int unsigned NOT NULL,
+  `parcial_1` tinyint unsigned NOT NULL DEFAULT '0',
+  `parcial_2` tinyint unsigned NOT NULL DEFAULT '0',
+  `examen_final` tinyint unsigned NOT NULL DEFAULT '0',
   `valor` tinyint unsigned NOT NULL,
   `valor_original` tinyint unsigned DEFAULT NULL COMMENT 'Primera nota validada y publicada; no se sobreescribe en rectificaciones',
   `estado` enum('borrador','enviada','observada','publicada') COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'borrador',
@@ -129,6 +132,9 @@ CREATE TABLE `notas` (
   CONSTRAINT `fk_nota_inscripcion` FOREIGN KEY (`inscripcion_id`) REFERENCES `inscripciones` (`id`) ON DELETE CASCADE,
   CONSTRAINT `fk_nota_cargada_por` FOREIGN KEY (`cargada_por`) REFERENCES `usuarios` (`id`) ON DELETE SET NULL,
   CONSTRAINT `fk_nota_validada_por` FOREIGN KEY (`validada_por`) REFERENCES `usuarios` (`id`) ON DELETE SET NULL,
+  CONSTRAINT `chk_nota_p1` CHECK (`parcial_1` BETWEEN 0 AND 100),
+  CONSTRAINT `chk_nota_p2` CHECK (`parcial_2` BETWEEN 0 AND 100),
+  CONSTRAINT `chk_nota_ef` CHECK (`examen_final` BETWEEN 0 AND 100),
   CONSTRAINT `chk_nota_rango` CHECK (`valor` BETWEEN 0 AND 100)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 

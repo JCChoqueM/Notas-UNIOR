@@ -29,14 +29,17 @@
                 <th>Semestre</th>
                 <th>Asignatura</th>
                 <th>Docente</th>
-                <th>Nota</th>
+                <th>1P (35%)</th>
+                <th>2P (35%)</th>
+                <th>Final (30%)</th>
+                <th>Nota Final</th>
                 <th>Resultado</th>
                 <th>Publicación</th>
             </tr>
         </thead>
         <tbody>
             <?php if (empty($publicadas)): ?>
-                <tr><td colspan="8">No hay calificaciones publicadas.</td></tr>
+                <tr><td colspan="11">No hay calificaciones publicadas.</td></tr>
             <?php else: ?>
                 <?php foreach ($publicadas as $n):
                     $val = (int) $n['valor'];
@@ -47,6 +50,9 @@
                         <td><?= (int) $n['semestre'] ?>.º</td>
                         <td><?= s($n['materia_nombre']) ?></td>
                         <td><?= s($n['docente_nombre'] ?? 'Por asignar') ?></td>
+                        <td><?= (int) $n['parcial_1'] ?></td>
+                        <td><?= (int) $n['parcial_2'] ?></td>
+                        <td><?= (int) $n['examen_final'] ?></td>
                         <td><strong><?= $val ?></strong></td>
                         <td><?= $val >= NOTA_APROBACION ? 'Aprobado' : 'Reprobado' ?></td>
                         <td><?= s($n['publicada_en']) ?></td>

@@ -6,13 +6,17 @@ class Nota extends ActiveRecord
 {
     protected static $tabla = 'notas';
     protected static $columnasDB = [
-        'id', 'inscripcion_id', 'valor', 'valor_original', 'estado',
+        'id', 'inscripcion_id', 'parcial_1', 'parcial_2', 'examen_final',
+        'valor', 'valor_original', 'estado',
         'observacion', 'cargada_por', 'enviada_en', 'validada_por',
         'publicada_en', 'primera_vista_en', 'actualizada_en'
     ];
 
     public $id = null;
     public $inscripcion_id = 0;
+    public $parcial_1 = 0;
+    public $parcial_2 = 0;
+    public $examen_final = 0;
     public $valor = 0;
     public $valor_original = null;
     public $estado = 'borrador';
@@ -28,7 +32,12 @@ class Nota extends ActiveRecord
     {
         $this->id = isset($args['id']) ? (int) $args['id'] : null;
         $this->inscripcion_id = isset($args['inscripcion_id']) ? (int) $args['inscripcion_id'] : 0;
-        $this->valor = isset($args['valor']) ? (int) $args['valor'] : 0;
+        $this->parcial_1 = isset($args['parcial_1']) ? (int) $args['parcial_1'] : 0;
+        $this->parcial_2 = isset($args['parcial_2']) ? (int) $args['parcial_2'] : 0;
+        $this->examen_final = isset($args['examen_final']) ? (int) $args['examen_final'] : 0;
+        $this->valor = isset($args['valor'])
+            ? (int) $args['valor']
+            : self::calcularFinal($this->parcial_1, $this->parcial_2, $this->examen_final);
         $this->valor_original = isset($args['valor_original']) && $args['valor_original'] !== '' ? (int) $args['valor_original'] : null;
         $this->estado = $args['estado'] ?? 'borrador';
         $this->observacion = isset($args['observacion']) && trim((string) $args['observacion']) !== '' ? trim((string) $args['observacion']) : null;
@@ -38,6 +47,12 @@ class Nota extends ActiveRecord
         $this->publicada_en = $args['publicada_en'] ?? null;
         $this->primera_vista_en = $args['primera_vista_en'] ?? null;
         $this->actualizada_en = $args['actualizada_en'] ?? date('Y-m-d H:i:s');
+    }
+
+    /** Calcula la nota final ponderada: 1P 35%, 2P 35%, Final 30%. */
+    public static function calcularFinal(int $p1, int $p2, int $ef): int
+    {
+        return (int) round(($p1 * PESO_PARCIAL_1 + $p2 * PESO_PARCIAL_2 + $ef * PESO_EXAMEN_FINAL) / 100);
     }
 
     /** Valida que el valor sea un entero entre NOTA_MIN (0) y NOTA_MAX (100). */
@@ -58,18 +73,26 @@ class Nota extends ActiveRecord
     }
 
     /**
-     * Guarda o actualiza una calificación en estado borrador u observada por el docente titular.
+     * Guarda o actualiza una calificación (1P 35%, 2P 35%, Final 30%) en estado borrador u observada.
      */
-    public static function guardarBorrador(int $inscripcionId, mixed $valorCrudo, int $docenteId): array
-    {
-        $valor = self::parsearValor($valorCrudo);
-        if ($valor === null) {
+    public static function guardarBorrador(
+        int $inscripcionId,
+        mixed $p1Crudo,
+        mixed $p2Crudo,
+        mixed $efCrudo,
+        int $docenteId
+    ): array {
+        $p1 = self::parsearValor($p1Crudo);
+        $p2 = self::parsearValor($p2Crudo);
+        $ef = self::parsearValor($efCrudo);
+        if ($p1 === null || $p2 === null || $ef === null) {
             return [
                 'ok' => false,
                 'codigo' => 400,
-                'mensaje' => 'La nota debe ser un número entero entre ' . NOTA_MIN . ' y ' . NOTA_MAX . '.',
+                'mensaje' => '1.er parcial, 2.do parcial y examen final deben ser enteros entre ' . NOTA_MIN . ' y ' . NOTA_MAX . '.',
             ];
         }
+        $valor = self::calcularFinal($p1, $p2, $ef);
 
         $sql = "SELECT i.id AS inscripcion_id, o.id AS oferta_id, o.docente_id
                 FROM inscripciones i
@@ -100,6 +123,9 @@ class Nota extends ActiveRecord
                     ];
                 }
                 $anterior = (int) $existente->valor;
+                $existente->parcial_1 = $p1;
+                $existente->parcial_2 = $p2;
+                $existente->examen_final = $ef;
                 $existente->valor = $valor;
                 $existente->cargada_por = $docenteId;
                 $existente->actualizada_en = date('Y-m-d H:i:s');
@@ -111,6 +137,9 @@ class Nota extends ActiveRecord
             } else {
                 $nota = new self([
                     'inscripcion_id' => $inscripcionId,
+                    'parcial_1' => $p1,
+                    'parcial_2' => $p2,
+                    'examen_final' => $ef,
                     'valor' => $valor,
                     'estado' => 'borrador',
                     'cargada_por' => $docenteId,
@@ -127,10 +156,13 @@ class Nota extends ActiveRecord
             return [
                 'ok' => true,
                 'codigo' => 200,
-                'mensaje' => 'Nota guardada.',
+                'mensaje' => "Nota guardada (Final: {$valor}).",
                 'nota' => [
                     'id' => (int) $nota->id,
                     'inscripcion_id' => (int) $nota->inscripcion_id,
+                    'parcial_1' => (int) $nota->parcial_1,
+                    'parcial_2' => (int) $nota->parcial_2,
+                    'examen_final' => (int) $nota->examen_final,
                     'valor' => (int) $nota->valor,
                     'estado' => $nota->estado,
                 ],
@@ -304,19 +336,45 @@ class Nota extends ActiveRecord
     }
 
     /**
-     * Rectifica una nota ya publicada, con motivo obligatorio y dentro de una transacción.
+     * Rectifica una nota ya publicada (por parciales 35/35/30 o valor directo), con motivo obligatorio.
      * Conserva el valor original en valor_original y deja traza en auditoria_notas.
      */
-    public static function rectificar(int $notaId, mixed $nuevoValorCrudo, string $motivo, int $adminId): array
-    {
-        $nuevoValor = self::parsearValor($nuevoValorCrudo);
-        if ($nuevoValor === null) {
-            return [
-                'ok' => false,
-                'codigo' => 400,
-                'mensaje' => 'La nueva nota debe ser un entero entre ' . NOTA_MIN . ' y ' . NOTA_MAX . '.',
-            ];
+    public static function rectificar(
+        int $notaId,
+        mixed $p1Crudo,
+        mixed $p2Crudo,
+        mixed $efCrudo,
+        string $motivo,
+        int $adminId,
+        mixed $valorDirectoCrudo = null
+    ): array {
+        $usaParciales = $p1Crudo !== null && $p2Crudo !== null && $efCrudo !== null
+            && $p1Crudo !== '' && $p2Crudo !== '' && $efCrudo !== '';
+
+        $p1 = $p2 = $ef = null;
+        if ($usaParciales) {
+            $p1 = self::parsearValor($p1Crudo);
+            $p2 = self::parsearValor($p2Crudo);
+            $ef = self::parsearValor($efCrudo);
+            if ($p1 === null || $p2 === null || $ef === null) {
+                return [
+                    'ok' => false,
+                    'codigo' => 400,
+                    'mensaje' => '1.er parcial, 2.do parcial y examen final deben ser enteros entre ' . NOTA_MIN . ' y ' . NOTA_MAX . '.',
+                ];
+            }
+            $nuevoValor = self::calcularFinal($p1, $p2, $ef);
+        } else {
+            $nuevoValor = self::parsearValor($valorDirectoCrudo);
+            if ($nuevoValor === null) {
+                return [
+                    'ok' => false,
+                    'codigo' => 400,
+                    'mensaje' => 'La nueva nota debe ser un entero entre ' . NOTA_MIN . ' y ' . NOTA_MAX . '.',
+                ];
+            }
         }
+
         $motivo = trim($motivo);
         if ($motivo === '' || mb_strlen($motivo) > 500) {
             return ['ok' => false, 'codigo' => 400, 'mensaje' => 'El motivo de la rectificación es obligatorio (máximo 500 caracteres).'];
@@ -341,13 +399,23 @@ class Nota extends ActiveRecord
             }
 
             $valorAnterior = (int) $nota->valor;
-            if ($valorAnterior === $nuevoValor) {
+            $cambioParcial = $usaParciales && (
+                (int) $nota->parcial_1 !== $p1 ||
+                (int) $nota->parcial_2 !== $p2 ||
+                (int) $nota->examen_final !== $ef
+            );
+            if ($valorAnterior === $nuevoValor && !$cambioParcial) {
                 self::rollback();
                 return ['ok' => false, 'codigo' => 400, 'mensaje' => 'El nuevo valor coincide con la calificación actual.'];
             }
 
             if ($nota->valor_original === null) {
                 $nota->valor_original = $valorAnterior;
+            }
+            if ($usaParciales) {
+                $nota->parcial_1 = $p1;
+                $nota->parcial_2 = $p2;
+                $nota->examen_final = $ef;
             }
             $nota->valor = $nuevoValor;
             $nota->actualizada_en = date('Y-m-d H:i:s');
@@ -390,7 +458,8 @@ class Nota extends ActiveRecord
         }
         $where = implode(' AND ', $filtros);
 
-        $sql = "SELECT n.id AS nota_id, n.inscripcion_id, n.valor, n.valor_original, n.estado,
+        $sql = "SELECT n.id AS nota_id, n.inscripcion_id, n.parcial_1, n.parcial_2, n.examen_final,
+                       n.valor, n.valor_original, n.estado,
                        n.publicada_en, n.primera_vista_en,
                        m.nombre AS materia_nombre, m.semestre, m.color AS materia_color,
                        mo.id AS modulo_id, mo.gestion, mo.numero AS modulo_numero,
@@ -476,7 +545,8 @@ class Nota extends ActiveRecord
     {
         $insId = (int) $inscripcionId;
         $estId = (int) $estudianteId;
-        $sql = "SELECT n.id AS nota_id, n.inscripcion_id, n.valor, n.estado, n.publicada_en,
+        $sql = "SELECT n.id AS nota_id, n.inscripcion_id, n.parcial_1, n.parcial_2, n.examen_final,
+                       n.valor, n.estado, n.publicada_en,
                        m.nombre AS materia_nombre, mo.gestion, mo.numero AS modulo_numero
                 FROM inscripciones i
                 JOIN notas n ON n.inscripcion_id = i.id
@@ -500,7 +570,8 @@ class Nota extends ActiveRecord
     public static function bandejaEnviadas(?int $moduloId = null): array
     {
         $extra = $moduloId ? ' AND o.modulo_id = ' . (int) $moduloId : '';
-        $sql = "SELECT n.id AS nota_id, n.valor, n.valor_original, n.estado, n.enviada_en,
+        $sql = "SELECT n.id AS nota_id, n.parcial_1, n.parcial_2, n.examen_final,
+                       n.valor, n.valor_original, n.estado, n.enviada_en,
                        i.id AS inscripcion_id, i.oferta_id,
                        est.nombre AS estudiante_nombre, est.codigo AS estudiante_codigo,
                        m.nombre AS materia_nombre, m.semestre, m.color AS materia_color,
@@ -539,7 +610,8 @@ class Nota extends ActiveRecord
         }
         $where = implode(' AND ', $filtros);
 
-        $sql = "SELECT n.id AS nota_id, n.valor, n.valor_original, n.publicada_en,
+        $sql = "SELECT n.id AS nota_id, n.parcial_1, n.parcial_2, n.examen_final,
+                       n.valor, n.valor_original, n.publicada_en,
                        est.nombre AS estudiante_nombre, est.codigo AS estudiante_codigo,
                        m.nombre AS materia_nombre, m.semestre,
                        mo.gestion, mo.numero AS modulo_numero,

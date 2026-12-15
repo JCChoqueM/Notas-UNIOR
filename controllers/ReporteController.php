@@ -101,7 +101,7 @@ class ReporteController
         };
 
         if ($tipo === 'acta') {
-            $escribir(['Código', 'Estudiante', 'Correo', 'Nota', 'Estado', 'Resultado', 'Publicada en']);
+            $escribir(['Código', 'Estudiante', 'Correo', '1.er Parcial (35%)', '2.do Parcial (35%)', 'Examen Final (30%)', 'Nota Final', 'Estado', 'Resultado', 'Publicada en']);
             foreach ($filas as $f) {
                 $val = $f['valor'] !== null ? (int) $f['valor'] : null;
                 $res = $val === null ? 'Sin nota' : ($val >= NOTA_APROBACION ? 'Aprobado' : 'Reprobado');
@@ -109,6 +109,9 @@ class ReporteController
                     $f['estudiante_codigo'] ?? '',
                     $f['estudiante_nombre'],
                     $f['estudiante_email'] ?? '',
+                    $f['parcial_1'] !== null ? (string) (int) $f['parcial_1'] : '',
+                    $f['parcial_2'] !== null ? (string) (int) $f['parcial_2'] : '',
+                    $f['examen_final'] !== null ? (string) (int) $f['examen_final'] : '',
                     $val === null ? '' : (string) $val,
                     $f['estado'] ?? 'sin_cargar',
                     $res,
@@ -116,7 +119,7 @@ class ReporteController
                 ]);
             }
         } elseif ($tipo === 'historial') {
-            $escribir(['Gestión', 'Módulo', 'Semestre', 'Materia', 'Docente', 'Nota', 'Estado', 'Resultado', 'Publicada en']);
+            $escribir(['Gestión', 'Módulo', 'Semestre', 'Materia', 'Docente', '1.er Parcial (35%)', '2.do Parcial (35%)', 'Examen Final (30%)', 'Nota Final', 'Estado', 'Resultado', 'Publicada en']);
             foreach ($filas as $f) {
                 $val = $f['valor'] !== null ? (int) $f['valor'] : null;
                 $res = $val === null ? 'Sin nota' : ($val >= NOTA_APROBACION ? 'Aprobado' : 'Reprobado');
@@ -126,6 +129,9 @@ class ReporteController
                     $f['semestre'],
                     $f['materia_nombre'],
                     $f['docente_nombre'] ?? 'Por asignar',
+                    $f['parcial_1'] !== null ? (string) (int) $f['parcial_1'] : '',
+                    $f['parcial_2'] !== null ? (string) (int) $f['parcial_2'] : '',
+                    $f['examen_final'] !== null ? (string) (int) $f['examen_final'] : '',
                     $val === null ? '' : (string) $val,
                     $f['estado'] ?? 'sin_cargar',
                     $res,
