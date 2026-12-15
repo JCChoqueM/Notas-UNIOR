@@ -1,0 +1,698 @@
+<?php
+
+declare(strict_types=1);
+
+use Database\Seeders\SeederUNIOR;
+use Model\ActiveRecord;
+use Model\AuditoriaNota;
+use Model\Inscripcion;
+use Model\Nota;
+use Model\Oferta;
+use Model\Reporte;
+use Model\Usuario;
+use PHPUnit\Framework\TestCase;
+
+final class NotasUniorTest extends TestCase
+{
+    private const BASE_URL = 'http://127.0.0.1';
+    private static bool $seeded = false;
+
+    public static function setUpBeforeClass(): void
+    {
+        if (!self::$seeded) {
+            SeederUNIOR::ejecutar(true);
+            self::$seeded = true;
+        }
+    }
+
+    public static function tearDownAfterClass(): void
+    {
+        // Dejar la BD limpia con el seeder oficial UNIOR tras ejecutar la suite
+        SeederUNIOR::ejecutar(true);
+    }
+
+    private function nuevoCookieJar(): string
+    {
+        $jar = tempnam(sys_get_temp_dir(), 'unior_cookie_');
+        register_shutdown_function(static function () use ($jar): void {
+            if (is_file($jar)) {
+                @unlink($jar);
+            }
+        });
+        return $jar;
+    }
+
+    /**
+     * Ejecuta una petición HTTP real contra Apache dentro del contenedor.
+     * @return array{status:int, location:string, body:string}
+     */
+    private function http(string $method, string $path, array $data = [], ?string $cookieJar = null, array $headers = []): array
+    {
+        $ch = curl_init(self::BASE_URL . $path);
+        $respHeaders = [];
+
+        curl_setopt_array($ch, [
+            CURLOPT_RETURNTRANSFER => true,
+            CURLOPT_FOLLOWLOCATION => false,
+            CURLOPT_CUSTOMREQUEST => $method,
+            CURLOPT_HEADERFUNCTION => static function ($curl, string $headerLine) use (&$respHeaders): int {
+                $len = strlen($headerLine);
+                $parts = explode(':', $headerLine, 2);
+                if (count($parts) === 2) {
+                    $respHeaders[strtolower(trim($parts[0]))] = trim($parts[1]);
+                }
+                return $len;
+            },
+        ]);
+
+        if ($cookieJar !== null) {
+            curl_setopt($ch, CURLOPT_COOKIEJAR, $cookieJar);
+            curl_setopt($ch, CURLOPT_COOKIEFILE, $cookieJar);
+        }
+
+        if ($method === 'POST') {
+            curl_setopt($ch, CURLOPT_POSTFIELDS, http_build_query($data));
+        }
+
+        if (!empty($headers)) {
+            curl_setopt($ch, CURLOPT_HTTPHEADER, $headers);
+        }
+
+        $body = (string) curl_exec($ch);
+        $status = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
+
+        return [
+            'status' => $status,
+            'location' => $respHeaders['location'] ?? '',
+            'body' => $body,
+        ];
+    }
+
+    private function extraerCsrf(string $html): string
+    {
+        if (preg_match('/name="csrf"\s+value="([a-f0-9]+)"/i', $html, $m)) {
+            return $m[1];
+        }
+        if (preg_match('/window\.CSRF\s*=\s*"([a-f0-9]+)"/i', $html, $m)) {
+            return $m[1];
+        }
+        $this->fail('No se encontró token CSRF en la respuesta HTML.');
+    }
+
+    /** Inicia sesión por HTTP y devuelve [cookieJar, csrfToken, loginResponse]. */
+    private function loginHttp(string $identificador, string $password): array
+    {
+        $jar = $this->nuevoCookieJar();
+        $getLogin = $this->http('GET', '/', [], $jar);
+        $csrf = $this->extraerCsrf($getLogin['body']);
+
+        $postLogin = $this->http('POST', '/', [
+            'csrf' => $csrf,
+            'identificador' => $identificador,
+            'password' => $password,
+        ], $jar);
+
+        return [$jar, $csrf, $postLogin];
+    }
+
+    private function obtenerCsrfDePanel(string $jar, string $ruta): string
+    {
+        $res = $this->http('GET', $ruta, [], $jar);
+        $this->assertSame(200, $res['status'], "Se esperaba 200 al abrir {$ruta}");
+        return $this->extraerCsrf($res['body']);
+    }
+
+    public function test_pf01_inicio_sesion_credenciales_validas(): void
+    {
+        // Administrativo (por correo y código)
+        foreach (['admin@demo.test', 'ADM-01'] as $identAdmin) {
+            [$jarAdmin, , $resAdmin] = $this->loginHttp($identAdmin, SeederUNIOR::PASSWORD_DEMO);
+            $this->assertSame(302, $resAdmin['status']);
+            $this->assertSame('/admin', $resAdmin['location']);
+            $this->assertSame(200, $this->http('GET', '/admin', [], $jarAdmin)['status']);
+        }
+
+        // Los 8 docentes del seeder (DOC-01..DOC-08)
+        $docentes = ActiveRecord::db()->query("SELECT codigo, email FROM usuarios WHERE rol = 'docente' ORDER BY codigo")->fetch_all(MYSQLI_ASSOC);
+        $this->assertCount(8, $docentes);
+        foreach ($docentes as $doc) {
+            [$jarDoc, , $resDoc] = $this->loginHttp($doc['email'], SeederUNIOR::PASSWORD_DEMO);
+            $this->assertSame(302, $resDoc['status'], "Docente {$doc['codigo']} debería iniciar sesión");
+            $this->assertSame('/docente', $resDoc['location']);
+            $this->assertSame(200, $this->http('GET', '/docente', [], $jarDoc)['status']);
+        }
+
+        // Estudiantes representativos de distintos semestres (por código y correo, con foto y sin foto)
+        foreach (['EST-001', 'diego.mamani@demo.test', 'EST-004', 'EST-009', 'EST-010', 'EST-011', 'EST-040'] as $identEst) {
+            [$jarEst, , $resEst] = $this->loginHttp($identEst, SeederUNIOR::PASSWORD_DEMO);
+            $this->assertSame(302, $resEst['status'], "Estudiante {$identEst} debería iniciar sesión");
+            $this->assertSame('/mis-calificaciones', $resEst['location']);
+            $this->assertSame(200, $this->http('GET', '/mis-calificaciones', [], $jarEst)['status']);
+        }
+    }
+
+    public function test_pf02_autenticacion_contrasena_incorrecta(): void
+    {
+        // Cuenta existente con contraseña mala
+        [, , $res1] = $this->loginHttp('admin@demo.test', 'clave-mala-1');
+        $this->assertSame(200, $res1['status']);
+        $this->assertStringContainsString('Usuario o contraseña incorrectos.', $res1['body']);
+
+        // Cuenta inexistente: debe devolver exactamente el mismo mensaje genérico
+        [, , $res2] = $this->loginHttp('noexiste@demo.test', 'clave-mala-1');
+        $this->assertSame(200, $res2['status']);
+        $this->assertStringContainsString('Usuario o contraseña incorrectos.', $res2['body']);
+
+        // Limpiar intentos de prueba para no afectar otras pruebas
+        ActiveRecord::db()->query("DELETE FROM intentos_login WHERE clave IN ('admin@demo.test', 'noexiste@demo.test')");
+    }
+
+    public function test_pf03_control_de_roles_estudiante_no_accede_admin(): void
+    {
+        [$jarEst] = $this->loginHttp('EST-001', SeederUNIOR::PASSWORD_DEMO);
+
+        $r1 = $this->http('GET', '/admin', [], $jarEst);
+        $this->assertSame(302, $r1['status']);
+        $this->assertSame('/', $r1['location']);
+
+        $r2 = $this->http('GET', '/admin/usuarios', [], $jarEst);
+        $this->assertSame(302, $r2['status']);
+
+        $csrf = $this->obtenerCsrfDePanel($jarEst, '/mis-calificaciones');
+        $r3 = $this->http('POST', '/api/admin/usuario', ['csrf' => $csrf, 'nombre' => 'Intruso'], $jarEst);
+        $this->assertSame(403, $r3['status']);
+    }
+
+    public function test_pf04_gestion_de_usuarios_creacion_por_administrativo(): void
+    {
+        [$jarAdmin] = $this->loginHttp('admin@demo.test', SeederUNIOR::PASSWORD_DEMO);
+        $csrf = $this->obtenerCsrfDePanel($jarAdmin, '/admin/usuarios');
+
+        $codigo = 'EST-TEST-' . random_int(100, 999);
+        $email = strtolower($codigo) . '@demo.test';
+
+        $res = $this->http('POST', '/api/admin/usuario', [
+            'csrf' => $csrf,
+            'nombre' => 'Estudiante Prueba PF04',
+            'rol' => 'estudiante',
+            'codigo' => $codigo,
+            'email' => $email,
+            'semestre' => '3',
+            'password' => 'temporal123',
+        ], $jarAdmin);
+
+        $this->assertSame(200, $res['status']);
+        $json = json_decode($res['body'], true);
+        $this->assertSame('exito', $json['tipo'] ?? '');
+        $this->assertSame('estudiante', $json['usuario']['rol'] ?? '');
+        $this->assertTrue($json['usuario']['debe_cambiar_password'] ?? false);
+
+        // El nuevo usuario debe ser obligado a cambiar contraseña al iniciar sesión (D6)
+        [$jarNuevo, , $loginNuevo] = $this->loginHttp($codigo, 'temporal123');
+        $this->assertSame(302, $loginNuevo['status']);
+        $this->assertSame('/cambiar-password', $loginNuevo['location']);
+
+        // Si intenta ir directo a /mis-calificaciones antes de cambiarla, lo redirige a /cambiar-password
+        $bloqueado = $this->http('GET', '/mis-calificaciones', [], $jarNuevo);
+        $this->assertSame(302, $bloqueado['status']);
+        $this->assertSame('/cambiar-password', $bloqueado['location']);
+    }
+
+    public function test_pf05_registro_de_notas_docente_autorizado(): void
+    {
+        // Buscar un docente con inscripción sin nota en Módulo 3
+        $db = ActiveRecord::db();
+        $row = $db->query(
+            "SELECT i.id AS inscripcion_id, o.id AS oferta_id, u.email AS docente_email
+             FROM inscripciones i
+             JOIN ofertas o ON o.id = i.oferta_id
+             JOIN usuarios u ON u.id = o.docente_id
+             LEFT JOIN notas n ON n.inscripcion_id = i.id
+             WHERE o.docente_id IS NOT NULL AND n.id IS NULL
+             LIMIT 1"
+        )->fetch_assoc();
+        $this->assertNotNull($row);
+
+        [$jarDoc] = $this->loginHttp($row['docente_email'], SeederUNIOR::PASSWORD_DEMO);
+        $csrf = $this->obtenerCsrfDePanel($jarDoc, '/docente/oferta?id=' . $row['oferta_id']);
+
+        $res = $this->http('POST', '/api/docente/nota', [
+            'csrf' => $csrf,
+            'inscripcion_id' => $row['inscripcion_id'],
+            'valor' => '84',
+        ], $jarDoc);
+
+        $this->assertSame(200, $res['status']);
+        $json = json_decode($res['body'], true);
+        $this->assertSame('exito', $json['tipo'] ?? '');
+        $this->assertSame(84, $json['nota']['valor'] ?? null);
+        $this->assertSame('borrador', $json['nota']['estado'] ?? null);
+
+        $guardada = Nota::where('inscripcion_id', (int) $row['inscripcion_id']);
+        $this->assertNotFalse($guardada);
+        $this->assertSame(84, (int) $guardada->valor);
+    }
+
+    public function test_pf06_validacion_de_rango_notas(): void
+    {
+        $db = ActiveRecord::db();
+        $row = $db->query(
+            "SELECT i.id AS inscripcion_id, o.id AS oferta_id, u.email AS docente_email
+             FROM inscripciones i
+             JOIN ofertas o ON o.id = i.oferta_id
+             JOIN usuarios u ON u.id = o.docente_id
+             LEFT JOIN notas n ON n.inscripcion_id = i.id
+             WHERE o.docente_id IS NOT NULL AND n.id IS NULL
+             LIMIT 1"
+        )->fetch_assoc();
+        $this->assertNotNull($row);
+
+        [$jarDoc] = $this->loginHttp($row['docente_email'], SeederUNIOR::PASSWORD_DEMO);
+        $csrf = $this->obtenerCsrfDePanel($jarDoc, '/docente/oferta?id=' . $row['oferta_id']);
+
+        foreach (['-5', '101', '85.5', 'abc'] as $invalido) {
+            $res = $this->http('POST', '/api/docente/nota', [
+                'csrf' => $csrf,
+                'inscripcion_id' => $row['inscripcion_id'],
+                'valor' => $invalido,
+            ], $jarDoc);
+            $this->assertSame(400, $res['status'], "Valor inválido {$invalido} debió rechazarse");
+            $json = json_decode($res['body'], true);
+            $this->assertSame('error', $json['tipo'] ?? '');
+        }
+    }
+
+    public function test_pf07_consulta_individual_estudiante(): void
+    {
+        foreach (['EST-001', 'EST-004', 'EST-009', 'EST-010', 'EST-011'] as $codigo) {
+            [$jarEst] = $this->loginHttp($codigo, SeederUNIOR::PASSWORD_DEMO);
+            $res = $this->http('GET', '/mis-calificaciones', [], $jarEst);
+            $this->assertSame(200, $res['status']);
+
+            $est = Usuario::buscarPorIdentificador($codigo);
+            $this->assertNotFalse($est);
+            $publicadas = Nota::publicadasDeEstudiante((int) $est->id);
+            $this->assertNotEmpty($publicadas, "{$codigo} debería tener al menos una nota publicada");
+
+            foreach ($publicadas as $p) {
+                $this->assertStringContainsString($p['materia_nombre'], $res['body']);
+                $this->assertNotNull($p['primera_vista_en'], "Debe registrarse primera_vista_en al consultar ({$codigo})");
+            }
+        }
+    }
+
+    public function test_pf08_privacidad_estudiante_no_accede_a_nota_ajena(): void
+    {
+        $est1 = Usuario::buscarPorIdentificador('EST-001');
+        $est2 = Usuario::buscarPorIdentificador('EST-004');
+        $pubEst2 = Nota::publicadasDeEstudiante((int) $est2->id);
+        $this->assertNotEmpty($pubEst2);
+        $insAjena = (int) $pubEst2[0]['inscripcion_id'];
+
+        [$jarEst1] = $this->loginHttp($est1->codigo, SeederUNIOR::PASSWORD_DEMO);
+        $res = $this->http('GET', '/api/estudiante/nota?inscripcion_id=' . $insAjena, [], $jarEst1);
+        $this->assertSame(403, $res['status']);
+    }
+
+    public function test_pf09_reportes_administrativos_consistentes(): void
+    {
+        [$jarAdmin] = $this->loginHttp('admin@demo.test', SeederUNIOR::PASSWORD_DEMO);
+
+        foreach (['acta', 'historial', 'publicacion', 'auditoria'] as $tipo) {
+            $html = $this->http('GET', '/admin/reportes?tipo=' . $tipo, [], $jarAdmin);
+            $this->assertSame(200, $html['status']);
+            $csv = $this->http('GET', '/admin/reportes/csv?tipo=' . $tipo, [], $jarAdmin);
+            $this->assertSame(200, $csv['status']);
+            $this->assertNotEmpty(trim($csv['body']));
+        }
+
+        // Comprobar cálculo de días hábiles (viernes 2026-09-11 -> lunes 2026-09-14 = 1 día hábil)
+        $this->assertSame(1, diasHabilesEntre('2026-09-11', '2026-09-14 10:00:00'));
+        $this->assertSame(0, diasHabilesEntre('2026-09-12', '2026-09-12 18:00:00'));
+    }
+
+    public function test_pf10_trazabilidad_rectificacion_conserva_original(): void
+    {
+        $db = ActiveRecord::db();
+        $notaPub = $db->query(
+            "SELECT id, valor, valor_original FROM notas WHERE estado = 'publicada' AND valor < 95 LIMIT 1"
+        )->fetch_assoc();
+        $this->assertNotNull($notaPub);
+
+        $notaId = (int) $notaPub['id'];
+        $anterior = (int) $notaPub['valor'];
+        $originalEsperado = $notaPub['valor_original'] !== null ? (int) $notaPub['valor_original'] : $anterior;
+        $nuevo = $anterior + 3;
+
+        [$jarAdmin] = $this->loginHttp('admin@demo.test', SeederUNIOR::PASSWORD_DEMO);
+        $csrf = $this->obtenerCsrfDePanel($jarAdmin, '/admin/validacion');
+
+        // Sin motivo debe fallar
+        $sinMotivo = $this->http('POST', '/api/admin/nota/rectificar', [
+            'csrf' => $csrf,
+            'nota_id' => $notaId,
+            'valor' => $nuevo,
+            'motivo' => '',
+        ], $jarAdmin);
+        $this->assertSame(400, $sinMotivo['status']);
+
+        // Con motivo debe rectificar y conservar valor_original + crear auditoría
+        $conMotivo = $this->http('POST', '/api/admin/nota/rectificar', [
+            'csrf' => $csrf,
+            'nota_id' => $notaId,
+            'valor' => $nuevo,
+            'motivo' => 'Recalificación de examen final aprobada por Dirección',
+        ], $jarAdmin);
+        $this->assertSame(200, $conMotivo['status']);
+
+        $actualizada = Nota::find($notaId);
+        $this->assertSame($nuevo, (int) $actualizada->valor);
+        $this->assertSame($originalEsperado, (int) $actualizada->valor_original);
+
+        $hist = AuditoriaNota::porNota($notaId);
+        $this->assertSame('rectificar', $hist[0]['accion']);
+        $this->assertSame($anterior, (int) $hist[0]['valor_anterior']);
+        $this->assertSame($nuevo, (int) $hist[0]['valor_nuevo']);
+        $this->assertSame('Recalificación de examen final aprobada por Dirección', $hist[0]['motivo']);
+    }
+
+    public function test_pf11_cierre_de_sesion_protege_rutas(): void
+    {
+        [$jarAdmin] = $this->loginHttp('admin@demo.test', SeederUNIOR::PASSWORD_DEMO);
+        $this->assertSame(200, $this->http('GET', '/admin', [], $jarAdmin)['status']);
+
+        $logout = $this->http('GET', '/logout', [], $jarAdmin);
+        $this->assertSame(302, $logout['status']);
+        $this->assertSame('/', $logout['location']);
+
+        $protegida = $this->http('GET', '/admin', [], $jarAdmin);
+        $this->assertSame(302, $protegida['status']);
+        $this->assertSame('/', $protegida['location']);
+    }
+
+    public function test_pf12_interfaz_adaptable_viewport_y_css_movil(): void
+    {
+        $loginHtml = $this->http('GET', '/')['body'];
+        $this->assertStringContainsString('<meta name="viewport" content="width=device-width, initial-scale=1.0">', $loginHtml);
+
+        [$jarEst] = $this->loginHttp('EST-001', SeederUNIOR::PASSWORD_DEMO);
+        $estHtml = $this->http('GET', '/mis-calificaciones', [], $jarEst)['body'];
+        $this->assertStringContainsString('barra-mobile', $estHtml);
+
+        $manifest = json_decode((string) file_get_contents(__DIR__ . '/../public/build/.vite/manifest.json'), true);
+        $cssFile = $manifest['src/scss/app.scss']['file'] ?? '';
+        $this->assertNotEmpty($cssFile);
+        $css = (string) file_get_contents(__DIR__ . '/../public/build/' . $cssFile);
+        $this->assertStringContainsString('@media (max-width: 767px)', $css);
+    }
+
+    public function test_pf13_validacion_y_publicacion_oculta_borradores_al_estudiante(): void
+    {
+        $db = ActiveRecord::db();
+        $row = $db->query(
+            "SELECT i.id AS inscripcion_id, i.oferta_id, i.estudiante_id,
+                    est.codigo AS est_codigo, doc.email AS doc_email
+             FROM inscripciones i
+             JOIN ofertas o ON o.id = i.oferta_id
+             JOIN usuarios est ON est.id = i.estudiante_id
+             JOIN usuarios doc ON doc.id = o.docente_id
+             LEFT JOIN notas n ON n.inscripcion_id = i.id
+             WHERE n.id IS NULL
+             LIMIT 1"
+        )->fetch_assoc();
+        $this->assertNotNull($row);
+
+        $insId = (int) $row['inscripcion_id'];
+
+        // Docente carga nota (borrador) y la envía a validación (enviada)
+        [$jarDoc] = $this->loginHttp($row['doc_email'], SeederUNIOR::PASSWORD_DEMO);
+        $csrfDoc = $this->obtenerCsrfDePanel($jarDoc, '/docente/oferta?id=' . $row['oferta_id']);
+        $rCarga = $this->http('POST', '/api/docente/nota', [
+            'csrf' => $csrfDoc,
+            'inscripcion_id' => $insId,
+            'valor' => '77',
+        ], $jarDoc);
+        $this->assertSame(200, $rCarga['status']);
+        $notaId = (int) json_decode($rCarga['body'], true)['nota']['id'];
+
+        $rEnvio = $this->http('POST', '/api/docente/enviar', [
+            'csrf' => $csrfDoc,
+            'oferta_id' => $row['oferta_id'],
+        ], $jarDoc);
+        $this->assertSame(200, $rEnvio['status']);
+
+        // Estudiante aún NO debe ver la nota mientras no esté validada
+        [$jarEst] = $this->loginHttp($row['est_codigo'], SeederUNIOR::PASSWORD_DEMO);
+        $consultaAntes = $this->http('GET', '/api/estudiante/nota?inscripcion_id=' . $insId, [], $jarEst);
+        $this->assertSame(403, $consultaAntes['status']);
+
+        // Administrativo valida y publica
+        [$jarAdmin] = $this->loginHttp('admin@demo.test', SeederUNIOR::PASSWORD_DEMO);
+        $csrfAdmin = $this->obtenerCsrfDePanel($jarAdmin, '/admin/validacion');
+        $rVal = $this->http('POST', '/api/admin/nota/validar', [
+            'csrf' => $csrfAdmin,
+            'nota_id' => $notaId,
+        ], $jarAdmin);
+        $this->assertSame(200, $rVal['status']);
+
+        // Ahora sí es visible para el estudiante con valor exacto 77
+        $consultaDespues = $this->http('GET', '/api/estudiante/nota?inscripcion_id=' . $insId, [], $jarEst);
+        $this->assertSame(200, $consultaDespues['status']);
+        $json = json_decode($consultaDespues['body'], true);
+        $this->assertSame(77, (int) ($json['nota']['valor'] ?? -1));
+    }
+
+    public function test_pf14_integridad_valores_estudiante_coinciden_con_bd(): void
+    {
+        $est = Usuario::buscarPorIdentificador('EST-001');
+        $oficiales = Nota::publicadasDeEstudiante((int) $est->id);
+        $this->assertNotEmpty($oficiales);
+
+        [$jarEst] = $this->loginHttp('EST-001', SeederUNIOR::PASSWORD_DEMO);
+        $impresion = $this->http('GET', '/mis-calificaciones/imprimir', [], $jarEst);
+        $this->assertSame(200, $impresion['status']);
+
+        foreach ($oficiales as $n) {
+            $res = $this->http('GET', '/api/estudiante/nota?inscripcion_id=' . $n['inscripcion_id'], [], $jarEst);
+            $this->assertSame(200, $res['status']);
+            $json = json_decode($res['body'], true);
+            $this->assertSame((int) $n['valor'], (int) $json['nota']['valor']);
+            $this->assertStringContainsString($n['materia_nombre'], $impresion['body']);
+        }
+    }
+
+    public function test_extra_docente_no_edita_oferta_ajena(): void
+    {
+        $doc1 = Usuario::buscarPorIdentificador('marcelo.vargas@demo.test');
+        $db = ActiveRecord::db();
+        $ajena = $db->query(
+            "SELECT i.id AS inscripcion_id, o.id AS oferta_id
+             FROM inscripciones i
+             JOIN ofertas o ON o.id = i.oferta_id
+             WHERE o.docente_id IS NOT NULL AND o.docente_id != " . (int) $doc1->id . "
+             LIMIT 1"
+        )->fetch_assoc();
+        $this->assertNotNull($ajena);
+
+        [$jarDoc] = $this->loginHttp($doc1->email, SeederUNIOR::PASSWORD_DEMO);
+        $csrf = $this->obtenerCsrfDePanel($jarDoc, '/docente');
+
+        $res = $this->http('POST', '/api/docente/nota', [
+            'csrf' => $csrf,
+            'inscripcion_id' => $ajena['inscripcion_id'],
+            'valor' => '90',
+        ], $jarDoc);
+        $this->assertSame(403, $res['status']);
+    }
+
+    public function test_extra_docente_no_puede_publicar_ni_rectificar(): void
+    {
+        $db = ActiveRecord::db();
+        $enviada = $db->query("SELECT id FROM notas WHERE estado = 'enviada' LIMIT 1")->fetch_assoc();
+        $publicada = $db->query("SELECT id FROM notas WHERE estado = 'publicada' LIMIT 1")->fetch_assoc();
+        $this->assertNotNull($enviada);
+        $this->assertNotNull($publicada);
+
+        [$jarDoc] = $this->loginHttp('marcelo.vargas@demo.test', SeederUNIOR::PASSWORD_DEMO);
+        $csrf = $this->obtenerCsrfDePanel($jarDoc, '/docente');
+
+        $rPub = $this->http('POST', '/api/admin/nota/validar', [
+            'csrf' => $csrf,
+            'nota_id' => $enviada['id'],
+        ], $jarDoc);
+        $this->assertSame(403, $rPub['status']);
+
+        $rRec = $this->http('POST', '/api/admin/nota/rectificar', [
+            'csrf' => $csrf,
+            'nota_id' => $publicada['id'],
+            'valor' => '50',
+            'motivo' => 'Intento sin permiso',
+        ], $jarDoc);
+        $this->assertSame(403, $rRec['status']);
+    }
+
+    public function test_extra_estudiante_no_abre_reportes(): void
+    {
+        [$jarEst] = $this->loginHttp('EST-001', SeederUNIOR::PASSWORD_DEMO);
+        $r = $this->http('GET', '/admin/reportes', [], $jarEst);
+        $this->assertSame(302, $r['status']);
+        $this->assertSame('/', $r['location']);
+    }
+
+    public function test_extra_usuario_inactivo_sin_acceso(): void
+    {
+        [$jarAdmin] = $this->loginHttp('admin@demo.test', SeederUNIOR::PASSWORD_DEMO);
+        $csrf = $this->obtenerCsrfDePanel($jarAdmin, '/admin/usuarios');
+
+        $codigo = 'EST-INACT-' . random_int(100, 999);
+        $this->http('POST', '/api/admin/usuario', [
+            'csrf' => $csrf,
+            'nombre' => 'Usuario Inactivo',
+            'rol' => 'estudiante',
+            'codigo' => $codigo,
+            'email' => strtolower($codigo) . '@demo.test',
+            'password' => 'secreto123',
+        ], $jarAdmin);
+
+        $u = Usuario::buscarPorIdentificador($codigo);
+        $this->assertNotNull($u);
+        $u->activo = 0;
+        $u->guardar();
+
+        [, , $loginInactivo] = $this->loginHttp($codigo, 'secreto123');
+        $this->assertSame(200, $loginInactivo['status']);
+        $this->assertStringContainsString('Usuario o contraseña incorrectos.', $loginInactivo['body']);
+        ActiveRecord::db()->query("DELETE FROM intentos_login WHERE clave = '" . strtolower($codigo) . "'");
+    }
+
+    public function test_extra_seeder_anexo_g_sin_choques_y_estados(): void
+    {
+        $db = ActiveRecord::db();
+        $totalOfertas = (int) $db->query("SELECT COUNT(*) AS n FROM ofertas")->fetch_assoc()['n'];
+        $this->assertSame(48, $totalOfertas);
+
+        $auditoria = $db->query(
+            "SELECT o.docente_id FROM ofertas o JOIN materias m ON m.id = o.materia_id WHERE m.nombre = 'AUDITORIA DE SISTEMAS'"
+        )->fetch_assoc();
+        $this->assertNull($auditoria['docente_id']);
+
+        $taller = $db->query(
+            "SELECT o.fecha_cierre FROM ofertas o JOIN materias m ON m.id = o.materia_id WHERE m.nombre = 'TALLER DE GRADO'"
+        )->fetch_assoc();
+        $this->assertSame('2026-12-23', $taller['fecha_cierre']);
+
+        // Verificar que ningún docente tiene choques de horario en ningún módulo
+        $choques = (int) $db->query(
+            "SELECT COUNT(*) AS n
+             FROM ofertas a
+             JOIN ofertas b ON a.id < b.id
+              AND a.docente_id IS NOT NULL
+              AND a.docente_id = b.docente_id
+              AND a.modulo_id = b.modulo_id
+              AND a.hora_inicio < b.hora_fin
+              AND a.hora_fin > b.hora_inicio"
+        )->fetch_assoc()['n'];
+        $this->assertSame(0, $choques);
+    }
+
+    public function test_extra_todos_docentes_y_alumnos_consistentes(): void
+    {
+        $db = ActiveRecord::db();
+
+        // 1. Verificar los 8 docentes (DOC-01..DOC-08), sus fotos y sus ofertas asignadas
+        $docentes = $db->query(
+            "SELECT id, codigo, nombre, email, foto
+             FROM usuarios
+             WHERE rol = 'docente' AND codigo LIKE 'DOC-%'
+             ORDER BY codigo"
+        )->fetch_all(MYSQLI_ASSOC);
+        $this->assertCount(8, $docentes);
+
+        foreach ($docentes as $doc) {
+            $this->assertNotNull(Usuario::resolverRutaFoto($doc['foto']), "Falta foto de {$doc['codigo']}");
+            $ofertasDoc = $db->query(
+                "SELECT id FROM ofertas WHERE docente_id = " . (int) $doc['id'] . " ORDER BY id"
+            )->fetch_all(MYSQLI_ASSOC);
+            $this->assertNotEmpty($ofertasDoc, "{$doc['codigo']} debe tener ofertas asignadas");
+
+            $otraOferta = $db->query(
+                "SELECT id FROM ofertas WHERE docente_id IS NOT NULL AND docente_id != " . (int) $doc['id'] . " LIMIT 1"
+            )->fetch_assoc();
+            $this->assertNotNull($otraOferta);
+
+            [$jarDoc] = $this->loginHttp($doc['email'], SeederUNIOR::PASSWORD_DEMO);
+            $propia = $this->http('GET', '/docente/oferta?id=' . $ofertasDoc[0]['id'], [], $jarDoc);
+            $this->assertSame(200, $propia['status'], "{$doc['codigo']} debe poder abrir su oferta");
+
+            $ajena = $this->http('GET', '/docente/oferta?id=' . $otraOferta['id'], [], $jarDoc);
+            $this->assertSame(302, $ajena['status'], "{$doc['codigo']} no debe abrir oferta de otro docente");
+        }
+
+        // 2. Verificar los 40 estudiantes (EST-001..EST-040), fotos/iniciales, semestre y notas publicadas
+        $estudiantes = $db->query(
+            "SELECT id, codigo, nombre, email, semestre, foto
+             FROM usuarios
+             WHERE rol = 'estudiante' AND codigo REGEXP '^EST-[0-9]{3}$'
+             ORDER BY codigo"
+        )->fetch_all(MYSQLI_ASSOC);
+        $this->assertCount(40, $estudiantes);
+
+        foreach ($estudiantes as $idx => $est) {
+            $num = $idx + 1;
+            $this->assertSame(sprintf('EST-%03d', $num), $est['codigo']);
+            $this->assertGreaterThanOrEqual(1, (int) $est['semestre']);
+            $this->assertLessThanOrEqual(9, (int) $est['semestre']);
+
+            if ($num <= 10) {
+                $this->assertNotNull(Usuario::resolverRutaFoto($est['foto']), "Falta foto de {$est['codigo']}");
+            } else {
+                $this->assertNull($est['foto'], "{$est['codigo']} debe usar iniciales");
+            }
+
+            // Todas sus inscripciones corresponden a materias de su mismo semestre
+            $desfase = (int) $db->query(
+                "SELECT COUNT(*) AS n
+                 FROM inscripciones i
+                 JOIN ofertas o ON o.id = i.oferta_id
+                 JOIN materias m ON m.id = o.materia_id
+                 WHERE i.estudiante_id = " . (int) $est['id'] . " AND m.semestre != " . (int) $est['semestre']
+            )->fetch_assoc()['n'];
+            $this->assertSame(0, $desfase, "{$est['codigo']} tiene inscripciones de otro semestre");
+
+            // Cada estudiante tiene al menos 1 calificación oficial publicada
+            $pub = Nota::publicadasDeEstudiante((int) $est['id']);
+            $this->assertNotEmpty($pub, "{$est['codigo']} (Sem. {$est['semestre']}) debe tener al menos una nota publicada");
+        }
+    }
+
+    public function test_extra_acceso_rapido_login_coincide_con_bd(): void
+    {
+        $loginHtml = $this->http('GET', '/')['body'];
+        preg_match_all(
+            '/data-demo-user="([^"]+)"\s+data-demo-pass="([^"]+)"/i',
+            $loginHtml,
+            $matches,
+            PREG_SET_ORDER
+        );
+        $this->assertGreaterThanOrEqual(3, count($matches), 'Debe haber accesos rápidos para los roles principales');
+
+        $rolesVistos = [];
+        foreach ($matches as $m) {
+            $ident = html_entity_decode($m[1], ENT_QUOTES, 'UTF-8');
+            $pass = html_entity_decode($m[2], ENT_QUOTES, 'UTF-8');
+            $u = Usuario::buscarPorIdentificador($ident);
+            $this->assertNotFalse($u, "Usuario demo {$ident} no existe en BD");
+            $this->assertSame(1, (int) $u->activo, "Usuario demo {$ident} debe estar activo");
+            $rolesVistos[$u->rol] = true;
+
+            [$jar, , $res] = $this->loginHttp($ident, $pass);
+            $this->assertSame(302, $res['status'], "Acceso rápido {$ident} debe iniciar sesión");
+            $this->assertSame($u->rutaInicio(), $res['location']);
+            $this->assertSame(200, $this->http('GET', $u->rutaInicio(), [], $jar)['status']);
+        }
+
+        $this->assertArrayHasKey('administrativo', $rolesVistos);
+        $this->assertArrayHasKey('docente', $rolesVistos);
+        $this->assertArrayHasKey('estudiante', $rolesVistos);
+    }
+}

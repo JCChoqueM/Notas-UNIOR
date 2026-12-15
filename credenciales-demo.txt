@@ -1,0 +1,72 @@
+========================================================================
+CREDENCIALES DE ACCESO - UNIOR NOTAS (DATOS DE DEMOSTRACIÓN)
+========================================================================
+URL local: http://localhost:8082
+Contraseña para todas las cuentas de demostración: unior2026
+Puedes iniciar sesión usando el CORREO o el CÓDIGO de la cuenta.
+
+------------------------------------------------------------------------
+1. ADMINISTRATIVO (1)
+------------------------------------------------------------------------
+[ADM-01]  admin@demo.test                 | Coordinación Académica UNIOR
+
+------------------------------------------------------------------------
+2. DOCENTES (8)
+------------------------------------------------------------------------
+[DOC-01]  marcelo.vargas@demo.test        | Marcelo Vargas (foto)
+[DOC-02]  alvaro.quispe@demo.test         | Álvaro Quispe (foto)
+[DOC-03]  sergio.rojas@demo.test          | Sergio Rojas (foto)
+[DOC-04]  daniel.ticona@demo.test         | Daniel Ticona (foto)
+[DOC-05]  patricia.colque@demo.test       | Patricia Colque (foto)
+[DOC-06]  veronica.salinas@demo.test      | Verónica Salinas (foto)
+[DOC-07]  lucia.arancibia@demo.test       | Lucía Arancibia (foto)
+[DOC-08]  carla.montano@demo.test         | Carla Montaño (foto)
+
+------------------------------------------------------------------------
+3. ESTUDIANTES CON FOTO (10)
+------------------------------------------------------------------------
+[EST-001] diego.mamani@demo.test          | Diego Mamani (Sem. 2)
+[EST-002] kevin.choque@demo.test          | Kevin Choque (Sem. 2)
+[EST-003] rodrigo.apaza@demo.test         | Rodrigo Apaza (Sem. 3)
+[EST-004] camila.flores@demo.test         | Camila Flores (Sem. 4)
+[EST-005] noelia.huanca@demo.test         | Noelia Huanca (Sem. 5)
+[EST-006] daniela.cruz@demo.test          | Daniela Cruz (Sem. 6)
+[EST-007] valeria.nina@demo.test          | Valeria Nina (Sem. 7)
+[EST-008] andrea.poma@demo.test           | Andrea Poma (Sem. 8)
+[EST-009] fabiola.zurita@demo.test        | Fabiola Zurita (Sem. 9)
+[EST-010] mariana.condori@demo.test       | Mariana Condori (Sem. 1)
+
+------------------------------------------------------------------------
+4. ESTUDIANTES SIN FOTO / CON INICIALES (30)
+------------------------------------------------------------------------
+[EST-011] est-011@demo.test               | Mateo Gutiérrez (Sem. 1)
+[EST-012] est-012@demo.test               | Luciano Morales (Sem. 1)
+[EST-013] est-013@demo.test               | Sofía Herrera (Sem. 1)
+[EST-014] est-014@demo.test               | Bruno Llanos (Sem. 1)
+[EST-015] est-015@demo.test               | Gabriel Torrico (Sem. 2)
+[EST-016] est-016@demo.test               | Paola Mendoza (Sem. 2)
+[EST-017] est-017@demo.test               | Sebastián Chávez (Sem. 2)
+[EST-018] est-018@demo.test               | Natalia Velasco (Sem. 2)
+[EST-019] est-019@demo.test               | Alejandro Cáceres (Sem. 3)
+[EST-020] est-020@demo.test               | Renata Álvarez (Sem. 3)
+[EST-021] est-021@demo.test               | Joaquín Paredes (Sem. 3)
+[EST-022] est-022@demo.test               | Elena Aguilar (Sem. 3)
+[EST-023] est-023@demo.test               | Nicolás Mercado (Sem. 4)
+[EST-024] est-024@demo.test               | Valentina Soto (Sem. 4)
+[EST-025] est-025@demo.test               | Adrián Zeballos (Sem. 4)
+[EST-026] est-026@demo.test               | Ximena Rocha (Sem. 4)
+[EST-027] est-027@demo.test               | Emilio Arce (Sem. 5)
+[EST-028] est-028@demo.test               | Isabela Terán (Sem. 5)
+[EST-029] est-029@demo.test               | Mauricio Rivera (Sem. 5)
+[EST-030] est-030@demo.test               | Fernanda Siles (Sem. 5)
+[EST-031] est-031@demo.test               | Cristian Bellido (Sem. 6)
+[EST-032] est-032@demo.test               | Jimena Camacho (Sem. 6)
+[EST-033] est-033@demo.test               | Esteban Peña (Sem. 6)
+[EST-034] est-034@demo.test               | Raquel Ayala (Sem. 6)
+[EST-035] est-035@demo.test               | Óscar Villarroel (Sem. 7)
+[EST-036] est-036@demo.test               | Mónica Delgado (Sem. 7)
+[EST-037] est-037@demo.test               | Hugo Céspedes (Sem. 7)
+[EST-038] est-038@demo.test               | Pilar Saavedra (Sem. 8)
+[EST-039] est-039@demo.test               | Iván Zambrana (Sem. 8)
+[EST-040] est-040@demo.test               | Lorena Bustamante (Sem. 9)
+========================================================================

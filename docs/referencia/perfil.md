@@ -606,12 +606,10 @@ lugar las reglas de registro, el control de acceso y el registro de
 cambios. El acceso con usuario propio y roles diferenciados (estudiante,
 docente y administrativo) responde a las dependencias de presencia y de
 dispositivo identificadas en el problema. Las tecnologías previstas
-(PHP, Laravel y MySQL, entre otras) pueden usarse sin costo de licencia
-en un proyecto de este tipo y cuentan con amplia documentación oficial
-(Docker Inc., s. f.; Oracle Corporation, s. f.; PHP Group, s. f.). La
-documentación de Laravel lo describe como un framework que “proporciona
-una estructura y un punto de partida para crear su aplicación” (Laravel,
-s. f., traducción propia).
+(PHP, MySQL, Sass, Vite y Docker, entre otras) pueden usarse sin costo
+de licencia en un proyecto de este tipo y cuentan con amplia
+documentación oficial (Docker Inc., s. f.; Oracle Corporation, s. f.;
+PHP Group, s. f.; Sass Team, s. f.; Vite, s. f.).
 
 ### 1.5.3. Justificación social
 
@@ -969,16 +967,10 @@ información con otro componente de software (PHP Group, s. f.).
 Contenedor: entorno aislado que empaqueta una aplicación con todo lo
 necesario para ejecutarla (Docker Inc., s. f.).
 
-Framework: marco de trabajo que ofrece una estructura y un punto de
-partida para crear una aplicación (Laravel, s. f.).
-
 ISO/IEC 25010: norma que define el modelo de calidad del producto de
 software (International Organization for Standardization y International
 Electrotechnical Commission \[ISO/IEC\], 2023); la edición vigente es la
 de 2023 (apartado 2.6.3).
-
-Laravel: framework de aplicaciones web para PHP, que ofrece una
-estructura para crear la aplicación (Laravel, s. f.).
 
 MVC (modelo-vista-controlador): patrón de diseño de software que separa
 la lógica de negocio de su presentación (MDN Web Docs, 2026).
@@ -1125,14 +1117,15 @@ cliente y solicita recursos o servicios al servidor, que procesa la
 petición y devuelve una respuesta (Sommerville, 2016); este modelo
 permite centralizar la lógica de negocio y el almacenamiento de datos en
 el servidor. Para este proyecto, el navegador presentará la interfaz y
-el servidor ejecutará Laravel y se conectará con MySQL.
+el servidor ejecutará una aplicación PHP con arquitectura MVC propia y se
+conectará con MySQL.
 
-El presente trabajo adopta MVC mediante el framework Laravel, que ofrece
-una estructura y un punto de partida para crear la aplicación (Laravel,
-s. f.), porque separa el acceso a datos, la lógica y la presentación, y
-facilita el mantenimiento y las pruebas del sistema. Además, Laravel es
-el framework empleado en Ramos (2021), Bermejo y Llatas (2021) y Adriano
-y Guapi (2023), lo que permite comparar resultados y tecnología.
+El presente trabajo adopta el patrón MVC implementado en PHP (sin
+framework externo, mediante enrutamiento, modelos, vistas y
+controladores propios), porque separa el acceso a datos, la lógica de
+negocio y la presentación (MDN Web Docs, 2026; Sommerville, 2016),
+reduce dependencias externas y facilita el mantenimiento y las pruebas
+del sistema.
 
 ### 2.4.4. Usabilidad y escala SUS (variable independiente)
 
@@ -1164,13 +1157,13 @@ educativas.
 
 ## 2.5. Marco tecnológico / Tecnologías y herramientas
 
-El sistema se construirá con PHP y el framework Laravel bajo el patrón
-MVC, MySQL como base de datos, HTML, CSS y JavaScript en el frontend,
-Sass y Vite para gestionar los estilos y los scripts, y Docker para el
-entorno. Cada elección se justifica a continuación; las herramientas de
-apoyo se tratan al final de forma breve.
+El sistema se construirá con PHP bajo el patrón MVC propio, MySQL como
+base de datos, HTML, CSS y JavaScript en el frontend, Sass y Vite para
+gestionar los estilos y los scripts, y Docker para el entorno. Cada
+elección se justifica a continuación; las herramientas de apoyo se tratan
+al final de forma breve.
 
-### 2.5.1. Lenguaje y framework: PHP y Laravel
+### 2.5.1. Lenguaje y arquitectura: PHP y MVC propio
 
 Según la documentación oficial, PHP es “un lenguaje de scripting de
 propósito general, de código abierto y ampliamente utilizado,
@@ -1180,13 +1173,11 @@ servidor y al navegador solo llega el HTML generado, lo que oculta la
 lógica al usuario. Se elige PHP porque es el lenguaje de los
 antecedentes nacionales (Ramírez, 2022) y de Adriano y Guapi (2023) y
 Bermejo y Llatas (2021), lo que permite comparar resultados y
-tecnología. Sobre PHP se usa Laravel, descrito por su documentación
-oficial como un framework web que “proporciona una estructura y un punto
-de partida para crear su aplicación” (Laravel, s. f., traducción
-propia). Se elige porque resuelve tareas comunes de un sistema web, como
-la autenticación, el enrutamiento y las sesiones, y porque es el
-framework de Ramos (2021), Bermejo y Llatas (2021) y Adriano y Guapi
-(2023). Su uso con el patrón MVC se justifica en el apartado 2.4.3.
+tecnología. Sobre PHP se implementa una arquitectura MVC propia que
+centraliza el enrutamiento, las sesiones, la protección CSRF, la
+validación en el servidor y el acceso a datos con consultas preparadas,
+manteniendo la separación de responsabilidades descrita en el apartado
+2.4.3.
 
 ### 2.5.2. Base de datos: MySQL y SQL
 
@@ -1210,8 +1201,8 @@ ordenados los estilos del sistema. Vite es una herramienta de frontend
 que surgió para resolver la lentitud de arranque y de actualización de
 las herramientas anteriores (Vite, s. f.); en este trabajo solo gestiona
 los recursos del frontend (compilación de Sass y empaquetado de
-JavaScript) y no reemplaza a Laravel, que sigue generando las páginas en
-el servidor.
+JavaScript) y no reemplaza al servidor PHP con MVC propio, que sigue
+generando las páginas en el servidor.
 
 ### 2.5.4. Entorno: Docker
 
@@ -1677,7 +1668,7 @@ Sprints 0 a 5 (apartado 3.3) se ubican en las actividades 3 a 6.
 | 1.2    | Asesoría / tutorías especializadas (si aplica)                                      | Según tutoría      | Bs 0\*             | Bs 0\*    |
 |        | **2. MATERIALES Y EQUIPOS**                                                         |                    |                    |           |
 | 2.1    | Equipo de cómputo / laptop (uso o depreciación)                                     | 1 equipo existente | Bs 0\*             | Bs 0\*    |
-| 2.2    | Software y licencias (herramientas libres: PHP, Laravel, MySQL, Sass, Vite, Docker) | —                  | Bs 0               | Bs 0      |
+| 2.2    | Software y licencias (herramientas libres: PHP, MySQL, Sass, Vite, Docker) | —                  | Bs 0               | Bs 0      |
 | 2.3    | Material de oficina / impresión / encuadernación                                    | 1 lote             | Bs 150             | Bs 150    |
 |        | **3. SERVICIOS**                                                                    |                    |                    |           |
 | 3.1    | Internet, hosting y dominio                                                         | 6 meses            | Bs 150/mes         | Bs 900    |
@@ -1782,9 +1773,6 @@ Electrotechnical Commission. (2023). *Systems and software engineering —
 Systems and software Quality Requirements and Evaluation (SQuaRE) —
 Product quality model* (ISO/IEC 25010:2023).
 https://www.iso.org/standard/78176.html
-
-Laravel. (s. f.). *Installation* (versión 13.x). Laravel documentation.
-https://laravel.com/docs/13.x/installation
 
 Lewis, J. R. (2018). The System Usability Scale: Past, present, and
 future. *International Journal of Human–Computer Interaction, 34*(7),
