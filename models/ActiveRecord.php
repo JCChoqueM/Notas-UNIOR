@@ -18,6 +18,26 @@ class ActiveRecord
         self::$db = $database;
     }
 
+    public static function db(): \mysqli
+    {
+        return self::$db;
+    }
+
+    public static function beginTransaction(): void
+    {
+        self::$db->begin_transaction();
+    }
+
+    public static function commit(): void
+    {
+        self::$db->commit();
+    }
+
+    public static function rollback(): void
+    {
+        self::$db->rollback();
+    }
+
     public static function setAlerta($tipo, $mensaje)
     {
         static::$alertas[$tipo][] = $mensaje;
@@ -26,6 +46,11 @@ class ActiveRecord
     public static function getAlertas()
     {
         return static::$alertas;
+    }
+
+    public static function limpiarAlertas(): void
+    {
+        static::$alertas = [];
     }
 
     public function validar()

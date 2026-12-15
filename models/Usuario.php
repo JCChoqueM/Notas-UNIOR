@@ -4,283 +4,255 @@ namespace Model;
 
 class Usuario extends ActiveRecord
 {
+    use ConPassword;
+
     protected static $tabla = 'usuarios';
     protected static $columnasDB = [
-        'id', 'rol', 'nombre', 'email', 'alias', 'curso',
-        'password', 'token', 'token_expira', 'confirmado', 'creado_por'
+        'id', 'nombre', 'email', 'codigo', 'password',
+        'rol', 'semestre', 'foto', 'activo', 'debe_cambiar_password', 'creado_en'
     ];
 
     public $id = null;
-    public $rol = 'tutor';
     public $nombre = '';
     public $email = null;
-    public $alias = null;
-    public $curso = null;
-    public $password = '';
-    public $password2 = '';
-    public $password_actual = '';
-    public $password_nuevo = '';
-    public $token = '';
-    // Hora Unix en que caduca el token de recuperar contraseña; NULL en el de confirmar cuenta (no caduca)
-    public $token_expira = null;
-    public $confirmado = 0;
-    public $creado_por = null;
+    public $codigo = null;
+    public $rol = 'estudiante';
+    public $semestre = null;
+    public $foto = null;
+    public $activo = 1;
+    public $debe_cambiar_password = 0;
+    public $creado_en = null;
 
     public function __construct($args = [])
     {
-        $this->id = $args['id'] ?? null;
-        $this->rol = $args['rol'] ?? 'tutor';
-        $this->nombre = $args['nombre'] ?? '';
-        $this->email = $args['email'] ?? null;
-        $this->alias = $args['alias'] ?? null;
-        $this->curso = $args['curso'] ?? null;
-        $this->creado_por = $args['creado_por'] ?? null;
-        $this->password = $args['password'] ?? '';
-        $this->password2 = $args['password2'] ?? '';
-        $this->password_actual = $args['password_actual'] ?? '';
-        $this->password_nuevo = $args['password_nuevo'] ?? '';
-        $this->token = $args['token'] ?? '';
-        $this->confirmado = $args['confirmado'] ?? 0;
+        $this->id = isset($args['id']) ? (int) $args['id'] : null;
+        $this->nombre = trim((string) ($args['nombre'] ?? ''));
+        $email = isset($args['email']) ? trim((string) $args['email']) : '';
+        $this->email = $email !== '' ? strtolower($email) : null;
+        $codigo = isset($args['codigo']) ? trim((string) $args['codigo']) : '';
+        $this->codigo = $codigo !== '' ? strtoupper($codigo) : null;
+        $this->rol = $args['rol'] ?? 'estudiante';
+        $this->semestre = isset($args['semestre']) && $args['semestre'] !== '' ? (int) $args['semestre'] : null;
+        $this->foto = $args['foto'] ?? null;
+        $this->activo = isset($args['activo']) ? (int) (bool) $args['activo'] : 1;
+        $this->debe_cambiar_password = isset($args['debe_cambiar_password']) ? (int) (bool) $args['debe_cambiar_password'] : 0;
+        $this->creado_en = $args['creado_en'] ?? date('Y-m-d H:i:s');
+        $this->cargarPasswords($args);
     }
 
-    // El login acepta correo o alias
-    public function validarLoginDual(): array
+    public static function buscarPorIdentificador(string $ident): ?self
     {
-        $id = trim((string) ($this->email ?? ''));
-        if ($id === '') {
-            self::$alertas['error'][] = 'Escribe tu correo o tu alias';
+        $limpio = trim($ident);
+        if ($limpio === '') {
+            return null;
         }
-        if (!$this->password) {
-            self::$alertas['error'][] = 'El Password no puede ir vacio';
+        $esc = self::$db->escape_string($limpio);
+        $filas = self::SQL(
+            "SELECT * FROM usuarios
+             WHERE LOWER(email) = LOWER('{$esc}') OR UPPER(codigo) = UPPER('{$esc}')
+             LIMIT 1"
+        );
+        return $filas[0] ?? null;
+    }
+
+    public function validarCreacion(): array
+    {
+        self::$alertas = [];
+        $this->validarCamposComunes();
+        if ($this->password === '') {
+            self::$alertas['error'][] = 'La contraseña no puede ir vacía.';
+        } elseif (strlen($this->password) < 6) {
+            self::$alertas['error'][] = 'La contraseña debe tener al menos 6 caracteres.';
+        } elseif (strlen($this->password) > 72) {
+            self::$alertas['error'][] = 'La contraseña no puede superar los 72 caracteres.';
         }
         return self::$alertas;
     }
 
-    public function validarTutelado(): array
+    public function validarEdicion(): array
     {
-        if (!trim($this->nombre)) {
-            self::$alertas['error'][] = 'Escribe el nombre del tutelado';
-        }
-        if (mb_strlen(trim($this->nombre)) > 100) {
-            self::$alertas['error'][] = 'El nombre es demasiado largo (máximo 100 caracteres)';
-        }
-        if ($this->curso !== null && mb_strlen($this->curso) > 60) {
-            self::$alertas['error'][] = 'El curso es demasiado largo (máximo 60 caracteres)';
-        }
-        if (strlen($this->password) < 6) {
-            self::$alertas['error'][] = 'La contraseña necesita al menos 6 caracteres';
-        }
+        self::$alertas = [];
+        $this->validarCamposComunes();
         return self::$alertas;
     }
 
-    // Alias único: Nombre + número que no sea predecible
-    public static function generarAlias(string $nombre): string
+    private function validarCamposComunes(): void
     {
-        $primero = explode(' ', trim($nombre))[0] ?? '';
-        // Tabla fija: iconv //TRANSLIT depende del idioma del servidor (en php-fpm de DOM Cloud es C
-        // y devuelve «?» para las tildes, con lo que «Ángel» daba «Ngel»)
-        $ascii = strtr($primero, [
-            'á' => 'a', 'à' => 'a', 'ä' => 'a', 'â' => 'a', 'ã' => 'a', 'å' => 'a',
-            'é' => 'e', 'è' => 'e', 'ë' => 'e', 'ê' => 'e',
-            'í' => 'i', 'ì' => 'i', 'ï' => 'i', 'î' => 'i',
-            'ó' => 'o', 'ò' => 'o', 'ö' => 'o', 'ô' => 'o', 'õ' => 'o', 'ø' => 'o',
-            'ú' => 'u', 'ù' => 'u', 'ü' => 'u', 'û' => 'u',
-            'ñ' => 'n', 'ç' => 'c', 'ý' => 'y', 'ÿ' => 'y', 'ß' => 'ss', 'æ' => 'ae', 'œ' => 'oe',
-            'Á' => 'A', 'À' => 'A', 'Ä' => 'A', 'Â' => 'A', 'Ã' => 'A', 'Å' => 'A',
-            'É' => 'E', 'È' => 'E', 'Ë' => 'E', 'Ê' => 'E',
-            'Í' => 'I', 'Ì' => 'I', 'Ï' => 'I', 'Î' => 'I',
-            'Ó' => 'O', 'Ò' => 'O', 'Ö' => 'O', 'Ô' => 'O', 'Õ' => 'O', 'Ø' => 'O',
-            'Ú' => 'U', 'Ù' => 'U', 'Ü' => 'U', 'Û' => 'U',
-            'Ñ' => 'N', 'Ç' => 'C', 'Ý' => 'Y', 'Æ' => 'AE', 'Œ' => 'OE',
-        ]);
-        $base = substr(ucfirst(strtolower(preg_replace('/[^A-Za-z]/', '', $ascii))), 0, 30); // alias <= 34 de 60
-        if ($base === '') {
-            throw new \Exception('Escribe un nombre con letras.');
+        if ($this->nombre === '') {
+            self::$alertas['error'][] = 'El nombre es obligatorio.';
+        } elseif (mb_strlen($this->nombre) > 100) {
+            self::$alertas['error'][] = 'El nombre no puede superar los 100 caracteres.';
         }
 
-        foreach ([[2, 25], [3, 40], [4, 80]] as [$digitos, $intentos]) {
-            for ($i = 0; $i < $intentos; $i++) {
-                $n = (string) random_int(10 ** ($digitos - 1), 10 ** $digitos - 1);
-                if (self::numeroPrevisible($n)) continue;
-                $alias = $base . $n;
-                if (!self::where('alias', $alias)) return $alias;
+        if (!in_array($this->rol, ROLES_VALIDOS, true)) {
+            self::$alertas['error'][] = 'Rol no válido.';
+        }
+
+        if ($this->email === null && $this->codigo === null) {
+            self::$alertas['error'][] = 'Indica al menos un correo electrónico o un código.';
+        }
+
+        if ($this->email !== null) {
+            if (!filter_var($this->email, FILTER_VALIDATE_EMAIL) || mb_strlen($this->email) > 255) {
+                self::$alertas['error'][] = 'Correo electrónico no válido.';
+            } elseif (self::existeValorEnOtro('email', $this->email, $this->id)) {
+                self::$alertas['error'][] = 'Ya existe una cuenta con ese correo.';
             }
         }
-        throw new \Exception('No se pudo generar un alias único. Prueba con otro nombre.');
+
+        if ($this->codigo !== null) {
+            if (!preg_match('/^[A-Za-z0-9._-]{2,30}$/', $this->codigo)) {
+                self::$alertas['error'][] = 'El código debe tener entre 2 y 30 caracteres (letras, números, punto o guion).';
+            } elseif (self::existeValorEnOtro('codigo', $this->codigo, $this->id)) {
+                self::$alertas['error'][] = 'Ya existe una cuenta con ese código.';
+            }
+        }
+
+        if ($this->rol === 'estudiante') {
+            if ($this->semestre !== null && ($this->semestre < 1 || $this->semestre > 9)) {
+                self::$alertas['error'][] = 'El semestre debe estar entre 1 y 9.';
+            }
+        } else {
+            $this->semestre = null;
+        }
     }
 
-    private static function numeroPrevisible(string $s): bool
+    private static function existeValorEnOtro(string $columna, string $valor, ?int $excluirId): bool
     {
-        $malos = ['00', '12', '19', '20', '000', '123', '321', '100', '1234', '4321'];
-        if (in_array($s, $malos, true)) return true;
-        if (strlen($s) === 4) {
-            if (preg_match('/^(19|20)/', $s)) return true;
-            $dd = (int) substr($s, 0, 2);
-            $mm = (int) substr($s, 2);
-            if ($dd >= 1 && $dd <= 31 && $mm >= 1 && $mm <= 12) return true;
-        }
-        return false;
+        $col = static::columnaSegura($columna);
+        $esc = self::$db->escape_string($valor);
+        $extra = $excluirId ? ' AND id != ' . (int) $excluirId : '';
+        $res = self::SQL("SELECT id FROM usuarios WHERE {$col} = '{$esc}'{$extra} LIMIT 1");
+        return !empty($res);
     }
 
-    /* section4 validar el login de Usuario[inicio] */
-    public function validarLogin()
+    public function validar_perfil(): array
     {
-
-
-        if (!$this->email) {
-            self::$alertas['error'][] = 'El Email es Obligatorio';
-        }
-        if (!filter_var($this->email, FILTER_VALIDATE_EMAIL)) {
-            self::$alertas['error'][] = 'Email no valido';
-        }
-
-
-        if (!$this->password) {
-            self::$alertas['error'][] = 'El Password no puede ir vacio';
-        }
-
-        return self::$alertas;
-
-    }
-    /* !section4 fin - validar el login de Usuario[fin] */
-
-
-    /* section1 validacion para cuetnas nuevas[inicio] */
-    public function validarNuevaCuenta()
-    {
-        if (!$this->nombre) {
-            self::$alertas['error'][] = 'El Nombre es Obligatorio';
+        self::$alertas = [];
+        if ($this->nombre === '') {
+            self::$alertas['error'][] = 'El nombre es obligatorio.';
         } elseif (mb_strlen($this->nombre) > 100) {
-            self::$alertas['error'][] = 'El nombre es demasiado largo (máximo 100 caracteres)';
+            self::$alertas['error'][] = 'El nombre no puede superar los 100 caracteres.';
         }
-
-        if (!$this->email) {
-            self::$alertas['error'][] = 'El Email es Obligatorio';
-        } elseif (!filter_var($this->email, FILTER_VALIDATE_EMAIL) || mb_strlen($this->email) > 255) {
-            self::$alertas['error'][] = 'Email no valido';
-        }
-
-        if (!$this->password) {
-            self::$alertas['error'][] = 'El Password no puede ir vacio';
-        }
-        if (strlen($this->password) < 6) {
-            self::$alertas['error'][] = 'El Password debe contener al menos 6 caracteres';
-        }
-        if (strlen($this->password) > 72) {   // bcrypt solo usa los primeros 72 bytes
-            self::$alertas['error'][] = 'El Password no puede pasar de 72 caracteres';
-        }
-        if (!$this->password2) {
-            self::$alertas['error'][] = 'El Password2 no puede ir vacio';
-        }
-        if ($this->password !== $this->password2) {
-            self::$alertas['error'][] = 'Los Passwords no son iguales';
-        }
-
-        return self::$alertas;
-    }
-    /* !section1 fin - validacion para cuetnas nuevas[fin] */
-
-    /* section2 valida un email[inicio] */
-
-    public function validarEmail()
-    {
-        if (!$this->email) {
-            self::$alertas['error'][] = 'El Email es Obligatorio';
-        }
-
-        if (!filter_var($this->email, FILTER_VALIDATE_EMAIL)) {
-            self::$alertas['error'][] = 'Email no valido';
+        if ($this->email !== null) {
+            if (!filter_var($this->email, FILTER_VALIDATE_EMAIL) || mb_strlen($this->email) > 255) {
+                self::$alertas['error'][] = 'Correo electrónico no válido.';
+            } elseif (self::existeValorEnOtro('email', $this->email, $this->id)) {
+                self::$alertas['error'][] = 'Ese correo pertenece a otra cuenta.';
+            }
+        } elseif ($this->codigo === null) {
+            self::$alertas['error'][] = 'Debes conservar un correo o código de acceso.';
         }
         return self::$alertas;
     }
 
-    /* !section2 fin - valida un email[fin] */
-
-    /* section3 validarPassword[inicio] */
-
-    public function validarPassword()
+    public static function calcularIniciales(string $nombre): string
     {
-        if (!$this->password) {
-            self::$alertas['error'][] = 'El Password no puede ir vacio';
+        $iniciales = '';
+        foreach (preg_split('/\s+/u', trim($nombre), -1, PREG_SPLIT_NO_EMPTY) as $parte) {
+            $iniciales .= mb_strtoupper(mb_substr($parte, 0, 1));
+            if (mb_strlen($iniciales) >= 2) {
+                break;
+            }
         }
-        if (strlen($this->password) < 6) {
-            self::$alertas['error'][] = 'El Password debe contener al menos 6 caracteres';
-        }
-        return self::$alertas;
-    }
-    /* !section3 fin - validarPassword[fin] */
-    public function validar_perfil()
-    {
-        if (!$this->nombre) {
-            self::$alertas['error'][] = 'El Nombre es Obligatorio';
-        } elseif (mb_strlen($this->nombre) > 100) {
-            self::$alertas['error'][] = 'El nombre es demasiado largo (máximo 100 caracteres)';
-        }
-        if (!$this->email) {
-            self::$alertas['error'][] = 'El Email es Obligatorio';
-        } elseif (!filter_var($this->email, FILTER_VALIDATE_EMAIL) || mb_strlen($this->email) > 255) {
-            self::$alertas['error'][] = 'Email no valido';
-        }
-        return self::$alertas;
+        return $iniciales !== '' ? $iniciales : 'U';
     }
 
-    /* SECTION  nuevo password[inicio] */
-    public function nuevo_password(): array
+    public function iniciales(): string
     {
-        if (!$this->password_actual) {
-            self::$alertas['error'][] = 'El Password Actual no puede ir vacio';
+        return self::calcularIniciales((string) $this->nombre);
+    }
+
+    public static function resolverRutaFoto(?string $foto): ?string
+    {
+        if (!$foto) {
+            return null;
         }
-        if (!$this->password_nuevo) {
-            self::$alertas['error'][] = 'El Password Nuevo no puede ir vacio';
+        $base = basename($foto);
+        if ($base === '' || $base === '.' || $base === '..') {
+            return null;
         }
-        if (strlen($this->password_nuevo) < 6) {
-            self::$alertas['error'][] = 'El Password debe contener al menos 6 caracteres';
+        foreach ([DIR_FOTOS_SUBIDAS, DIR_FOTOS_SEED] as $dir) {
+            $ruta = $dir . '/' . $base;
+            if (is_file($ruta)) {
+                return $ruta;
+            }
         }
-        if (strlen($this->password_nuevo) > 72) {   // bcrypt solo usa los primeros 72 bytes
-            self::$alertas['error'][] = 'El Password no puede pasar de 72 caracteres';
+        return null;
+    }
+
+    /**
+     * Valida y guarda una foto subida (JPG, PNG o WebP hasta 2 MB).
+     * Devuelve null si tiene éxito o un mensaje de error.
+     */
+    public function guardarFotoSubida(array $archivo): ?string
+    {
+        $error = $archivo['error'] ?? UPLOAD_ERR_NO_FILE;
+        if ($error === UPLOAD_ERR_NO_FILE) {
+            return null;
         }
-        return self::$alertas;
-    }
-    /* !SECTION  fin - nuevo password[fin] */
-    /* section2 comprobar_passwrod[inicio] */
-    public function comprobar_password(): bool
-    {
-        return password_verify($this->password_actual, $this->password);
+        if ($error !== UPLOAD_ERR_OK) {
+            return 'Error al subir la fotografía.';
+        }
+        $size = (int) ($archivo['size'] ?? 0);
+        if ($size <= 0 || $size > FOTO_MAX_BYTES) {
+            return 'La foto debe pesar menos de 2 MB.';
+        }
+        $tmp = (string) ($archivo['tmp_name'] ?? '');
+        if ($tmp === '' || !is_uploaded_file($tmp)) {
+            return 'Archivo de imagen no válido.';
+        }
+        $finfo = new \finfo(FILEINFO_MIME_TYPE);
+        $mime = $finfo->file($tmp);
+        $ext = FOTO_MIME_EXT[$mime] ?? null;
+        if ($ext === null || @getimagesize($tmp) === false) {
+            return 'Solo se permiten fotos JPG, PNG o WebP válidas.';
+        }
+
+        if (!is_dir(DIR_FOTOS_SUBIDAS)) {
+            mkdir(DIR_FOTOS_SUBIDAS, 0775, true);
+        }
+
+        $nombreArchivo = 'usr_' . bin2hex(random_bytes(12)) . '.' . $ext;
+        $destino = DIR_FOTOS_SUBIDAS . '/' . $nombreArchivo;
+        if (!move_uploaded_file($tmp, $destino)) {
+            return 'No se pudo guardar la fotografía.';
+        }
+
+        // Borra la foto anterior si era una foto subida
+        if ($this->foto) {
+            $anterior = DIR_FOTOS_SUBIDAS . '/' . basename($this->foto);
+            if (is_file($anterior)) {
+                @unlink($anterior);
+            }
+        }
+
+        $this->foto = $nombreArchivo;
+        return null;
     }
 
-    /* !section2 fin - comprobar_passwrod[fin] */
-
-
-    /* SECTION  hashea el password[inicio] */
-    public function hashPassword(): void
+    public function rutaInicio(): string
     {
-        $this->password = password_hash($this->password, PASSWORD_BCRYPT);
-    }
-    /* !SECTION  fin - hashea el password[fin] */
-
-    /* section1 generar un token[inicio] */
-    public function crearToken(): void
-    {
-        // uniqid() se deriva de la hora y es adivinable; el token de confirmar/reestablecer debe ser aleatorio.
-        // usuarios.token es VARCHAR(255): caben los 32 caracteres.
-        $this->token = bin2hex(random_bytes(16));
-    }
-    // Token de recuperar contraseña: aleatorio y con caducidad (por defecto 1 hora)
-    public function crearTokenRecuperacion(int $segundos = 3600): void
-    {
-        $this->crearToken();
-        $this->token_expira = time() + $segundos;
+        return match ($this->rol) {
+            'administrativo' => '/admin',
+            'docente' => '/docente',
+            default => '/mis-calificaciones',
+        };
     }
 
-    // Un token de recuperación siempre lleva caducidad; sin ella es de confirmación y no sirve para reestablecer
-    public function esTokenRecuperacion(): bool
+    public function aArreglo(): array
     {
-        return $this->token_expira !== null && $this->token_expira !== '';
+        return [
+            'id' => (int) $this->id,
+            'nombre' => $this->nombre,
+            'email' => $this->email,
+            'codigo' => $this->codigo,
+            'rol' => $this->rol,
+            'semestre' => $this->semestre !== null ? (int) $this->semestre : null,
+            'activo' => (bool) $this->activo,
+            'debe_cambiar_password' => (bool) $this->debe_cambiar_password,
+            'tiene_foto' => self::resolverRutaFoto($this->foto) !== null,
+            'iniciales' => $this->iniciales(),
+        ];
     }
-
-    public function tokenCaducado(): bool
-    {
-        return $this->esTokenRecuperacion() && (int) $this->token_expira < time();
-    }
-    /* !section1 fin - generar un token[fin] */
 }

@@ -1,33 +1,42 @@
-<?php include_once __DIR__ . '/../templates/header-panel.php' ?>
+<?php include_once __DIR__ . '/../templates/header-panel.php'; ?>
 <div class="contenedor-sm">
-   <?php include_once __DIR__ . '/../templates/alertas.php'; ?>
+    <?php include_once __DIR__ . '/../templates/alertas.php'; ?>
 
-   <a href="/cambiar-password" class="enlace">Cambiar contraseña →</a>
+    <a href="/cambiar-password" class="enlace">Cambiar contraseña →</a>
 
-   <div class="card-form">
-      <form class="formulario" method="POST" action="/perfil">
-         <input type="hidden" name="csrf" value="<?= csrf_token() ?>">
+    <div class="card-form">
+        <div class="perfil-cabecera">
+            <?= avatarUsuarioHtml((int) $usuario->id, $usuario->nombre, $usuario->foto, 'avatar-perfil') ?>
+            <div>
+                <h3><?= s($usuario->nombre) ?></h3>
+                <p class="nota">
+                    Rol: <strong><?= s(ucfirst($usuario->rol)) ?></strong>
+                    <?php if ($usuario->codigo): ?> · Código: <strong><?= s($usuario->codigo) ?></strong><?php endif; ?>
+                    <?php if ($usuario->semestre): ?> · Semestre: <strong><?= (int) $usuario->semestre ?>.º</strong><?php endif; ?>
+                </p>
+            </div>
+        </div>
 
-         <div class="campo">
-            <label for="nombre">Nombre</label>
-            <input type="text" id="nombre" name="nombre" value="<?= s($usuario->nombre) ?>" placeholder="Tu Nombre">
-         </div>
+        <form class="formulario" method="POST" action="/perfil" enctype="multipart/form-data">
+            <input type="hidden" name="csrf" value="<?= csrf_token() ?>">
 
-         <?php if ($esTutor): ?>
-         <div class="campo">
-            <label for="email">Email</label>
-            <input type="email" id="email" name="email" value="<?= s($usuario->email ?? '') ?>" placeholder="Tu email">
-         </div>
-         <?php else: ?>
-         <div class="campo">
-            <label for="alias-perfil">Alias</label>
-            <input type="text" id="alias-perfil" value="<?= s($usuario->alias) ?>" disabled>
-            <small class="nota">Tu alias es único y lo administra tu tutor.</small>
-         </div>
-         <?php endif; ?>
+            <div class="campo">
+                <label for="nombre">Nombre completo</label>
+                <input type="text" id="nombre" name="nombre" value="<?= s($usuario->nombre) ?>" required>
+            </div>
 
-         <input type="submit" class="boton" value="Guardar Cambios">
-      </form>
-   </div>
+            <div class="campo">
+                <label for="email">Correo electrónico</label>
+                <input type="email" id="email" name="email" value="<?= s($usuario->email ?? '') ?>" placeholder="nombre@unior.edu.bo">
+            </div>
+
+            <div class="campo">
+                <label for="foto">Fotografía de perfil (JPG, PNG o WebP, máx. 2 MB)</label>
+                <input type="file" id="foto" name="foto" accept="image/jpeg,image/png,image/webp">
+            </div>
+
+            <input type="submit" class="boton" value="Guardar Cambios">
+        </form>
+    </div>
 </div>
-<?php include_once __DIR__ . '/../templates/footer-panel.php' ?>
+<?php include_once __DIR__ . '/../templates/footer-panel.php'; ?>

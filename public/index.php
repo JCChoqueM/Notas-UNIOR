@@ -2,98 +2,78 @@
 
 require_once __DIR__ . '/../includes/app.php';
 
-
+use Controllers\AdminController;
+use Controllers\DocenteController;
+use Controllers\EstudianteController;
 use Controllers\LoginController;
 use Controllers\MateriaController;
-use Controllers\TutorController;
-use Controllers\AlumnoController;
+use Controllers\ModuloOfertaController;
 use Controllers\PerfilController;
-use Controllers\TareaController;
-use Controllers\ParteController;
-use Controllers\PersonalController;
+use Controllers\ReporteController;
 use MVC\Router;
 
 $router = new Router();
 
-// Acceso
+// Autenticación (sin registro público ni recuperación SMTP)
 $router->get('/', [LoginController::class, 'login']);
 $router->post('/', [LoginController::class, 'login']);
 $router->get('/logout', [LoginController::class, 'logout']);
 
-// Crear cuenta (tutores)
-$router->get('/crear', [LoginController::class, 'crear']);
-$router->post('/crear', [LoginController::class, 'crear']);
-
-// Olvidé mi password
-$router->get('/olvide', [LoginController::class, 'olvide']);
-$router->post('/olvide', [LoginController::class, 'olvide']);
-
-// Nuevo password
-$router->get('/reestablecer', [LoginController::class, 'reestablecer']);
-$router->post('/reestablecer', [LoginController::class, 'reestablecer']);
-
-// Confirmar cuenta
-$router->get('/mensaje', [LoginController::class, 'mensaje']);
-$router->get('/confirmar', [LoginController::class, 'confirmar']);
-
-// Zona del tutor
-$router->get('/dashboard', [TutorController::class, 'index']);
-$router->get('/crear-tarea', [TutorController::class, 'crear_tarea']);
-$router->get('/tutelados', [TutorController::class, 'tutelados']);
-$router->get('/materias', [MateriaController::class, 'index']);
-
-// Zona del tutelado
-$router->get('/mis-tareas', [AlumnoController::class, 'index']);
-
-// Zona personal (nivel Personal)
-$router->get('/personal', [PersonalController::class, 'index']);
-$router->get('/personal/nueva', [PersonalController::class, 'nueva']);
-
-// Perfil (todos los roles)
+// Perfil y contraseña (todos los roles)
 $router->get('/perfil', [PerfilController::class, 'perfil']);
 $router->post('/perfil', [PerfilController::class, 'perfil']);
 $router->get('/cambiar-password', [PerfilController::class, 'cambiar_password']);
 $router->post('/cambiar-password', [PerfilController::class, 'cambiar_password']);
+$router->get('/foto', [PerfilController::class, 'foto']);
 
-// API de tareas
-$router->get('/api/tareas', [TareaController::class, 'index']);
-$router->post('/api/tarea', [TareaController::class, 'crear']);
-$router->post('/api/tarea/actualizar', [TareaController::class, 'actualizar']);
-$router->post('/api/tarea/eliminar', [TareaController::class, 'eliminar']);
-$router->post('/api/tarea/duplicar', [TareaController::class, 'duplicar']);
-$router->get('/api/historial', [TareaController::class, 'historial']);
+// Estudiante
+$router->get('/mis-calificaciones', [EstudianteController::class, 'index']);
+$router->get('/mis-calificaciones/imprimir', [EstudianteController::class, 'imprimir']);
+$router->get('/api/estudiante/nota', [EstudianteController::class, 'notaIndividual']);
 
-// API del nivel Personal
-$router->get('/api/personal/tareas', [PersonalController::class, 'tareas']);
-$router->post('/api/personal/tarea', [PersonalController::class, 'crear']);
-$router->post('/api/personal/tarea/eliminar', [PersonalController::class, 'eliminar']);
-$router->post('/api/personal/tarea/completar', [PersonalController::class, 'completar_tarea']);
-$router->post('/api/personal/parte', [PersonalController::class, 'marcar_parte']);
+// Docente
+$router->get('/docente', [DocenteController::class, 'index']);
+$router->get('/docente/oferta', [DocenteController::class, 'oferta']);
+$router->post('/api/docente/nota', [DocenteController::class, 'guardarNota']);
+$router->post('/api/docente/notas-lote', [DocenteController::class, 'guardarLote']);
+$router->post('/api/docente/enviar', [DocenteController::class, 'enviarAValidacion']);
 
-// API de partes
-$router->post('/api/parte/hecha', [ParteController::class, 'marcar_hecha']);
-$router->post('/api/parte/cancelar', [ParteController::class, 'cancelar_hecha']);
-$router->post('/api/parte/revisar', [ParteController::class, 'revisar']);
-$router->post('/api/tarea/hechas', [ParteController::class, 'marcar_todas_hechas']);
-$router->post('/api/tarea/completar', [ParteController::class, 'completar_tarea']);
+// Administrativo: panel, usuarios y validación/rectificación
+$router->get('/admin', [AdminController::class, 'index']);
+$router->get('/admin/usuarios', [AdminController::class, 'usuarios']);
+$router->post('/api/admin/usuario', [AdminController::class, 'crearUsuario']);
+$router->post('/api/admin/usuario/actualizar', [AdminController::class, 'actualizarUsuario']);
+$router->post('/api/admin/usuario/password', [AdminController::class, 'resetPassword']);
 
-// API de tutelados y vínculos
-$router->post('/api/tutelado', [TutorController::class, 'crear_tutelado']);
-$router->post('/api/tutelado/password', [TutorController::class, 'reset_password']);
-$router->post('/api/tutelado/materias', [TutorController::class, 'actualizar_materias_tutelado']);
-$router->post('/api/tutelado/materia/quitar', [TutorController::class, 'quitar_materia_tutelado']);
-$router->post('/api/vinculo', [TutorController::class, 'vincular']);
-$router->post('/api/vinculo/eliminar', [TutorController::class, 'desvincular']);
-$router->post('/api/vinculo/responsable', [TutorController::class, 'proponer_responsable']);
-$router->post('/api/tutelado/eliminar', [TutorController::class, 'eliminar_tutelado']);
-$router->post('/api/invitacion/responder', [TutorController::class, 'responder_invitacion']);
-$router->post('/api/invitacion/cancelar', [TutorController::class, 'cancelar_invitacion']);
+$router->get('/admin/validacion', [AdminController::class, 'validacion']);
+$router->post('/api/admin/nota/validar', [AdminController::class, 'validarNota']);
+$router->post('/api/admin/oferta/validar', [AdminController::class, 'validarOferta']);
+$router->post('/api/admin/nota/observar', [AdminController::class, 'observarNota']);
+$router->post('/api/admin/nota/rectificar', [AdminController::class, 'rectificarNota']);
+$router->get('/api/admin/nota/historial', [AdminController::class, 'historialNota']);
 
-// API de materias
-$router->get('/api/materias', [MateriaController::class, 'listar']);
-$router->post('/api/materia', [MateriaController::class, 'crear']);
-$router->post('/api/materia/actualizar', [MateriaController::class, 'actualizar']);
-$router->post('/api/materia/eliminar', [MateriaController::class, 'eliminar']);
+// Administrativo: materias
+$router->get('/admin/materias', [MateriaController::class, 'index']);
+$router->post('/api/admin/materia', [MateriaController::class, 'crear']);
+$router->post('/api/admin/materia/actualizar', [MateriaController::class, 'actualizar']);
+$router->post('/api/admin/materia/eliminar', [MateriaController::class, 'eliminar']);
 
-// Comprueba y valida las rutas, que existan y les asigna las funciones del Controlador
+// Administrativo: módulos, ofertas e inscripciones
+$router->get('/admin/modulos', [ModuloOfertaController::class, 'index']);
+$router->post('/api/admin/modulo', [ModuloOfertaController::class, 'crearModulo']);
+$router->post('/api/admin/modulo/eliminar', [ModuloOfertaController::class, 'eliminarModulo']);
+$router->post('/api/admin/oferta', [ModuloOfertaController::class, 'crearOferta']);
+$router->post('/api/admin/oferta/actualizar', [ModuloOfertaController::class, 'actualizarOferta']);
+$router->post('/api/admin/oferta/eliminar', [ModuloOfertaController::class, 'eliminarOferta']);
+
+$router->get('/admin/inscripciones', [ModuloOfertaController::class, 'inscripciones']);
+$router->post('/api/admin/inscripcion', [ModuloOfertaController::class, 'crearInscripcion']);
+$router->post('/api/admin/inscripcion/eliminar', [ModuloOfertaController::class, 'eliminarInscripcion']);
+$router->post('/api/admin/inscripcion/csv', [ModuloOfertaController::class, 'importarInscripcionesCsv']);
+
+// Administrativo: reportes
+$router->get('/admin/reportes', [ReporteController::class, 'index']);
+$router->get('/admin/reportes/imprimir', [ReporteController::class, 'imprimir']);
+$router->get('/admin/reportes/csv', [ReporteController::class, 'csv']);
+
 $router->comprobarRutas();

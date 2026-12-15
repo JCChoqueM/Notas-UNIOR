@@ -1,52 +1,33 @@
--- MySQL dump 10.13  Distrib 8.0.46, for Linux (x86_64)
---
--- Host: localhost    Database: schooltask
--- ------------------------------------------------------
--- Server version	8.0.46
+-- Esquema del sistema web de notas UNIOR (sobre la base de SchoolTask MVC)
+-- Motor: MySQL 8.0, charset utf8mb4
 
-/*!40101 SET @OLD_CHARACTER_SET_CLIENT=@@CHARACTER_SET_CLIENT */;
-/*!40101 SET @OLD_CHARACTER_SET_RESULTS=@@CHARACTER_SET_RESULTS */;
-/*!40101 SET @OLD_COLLATION_CONNECTION=@@COLLATION_CONNECTION */;
-/*!50503 SET NAMES utf8mb4 */;
-/*!40103 SET @OLD_TIME_ZONE=@@TIME_ZONE */;
-/*!40103 SET TIME_ZONE='+00:00' */;
-/*!40014 SET @OLD_UNIQUE_CHECKS=@@UNIQUE_CHECKS, UNIQUE_CHECKS=0 */;
-/*!40014 SET @OLD_FOREIGN_KEY_CHECKS=@@FOREIGN_KEY_CHECKS, FOREIGN_KEY_CHECKS=0 */;
-/*!40101 SET @OLD_SQL_MODE=@@SQL_MODE, SQL_MODE='NO_AUTO_VALUE_ON_ZERO' */;
-/*!40111 SET @OLD_SQL_NOTES=@@SQL_NOTES, SQL_NOTES=0 */;
+SET NAMES utf8mb4;
+SET FOREIGN_KEY_CHECKS = 0;
 
---
--- Table structure for table `historial`
---
-
+-- Tablas heredadas de SchoolTask (limpieza si existían)
+DROP TABLE IF EXISTS `personal_partes`;
+DROP TABLE IF EXISTS `personal_tareas`;
 DROP TABLE IF EXISTS `historial`;
-/*!40101 SET @saved_cs_client     = @@character_set_client */;
-/*!50503 SET character_set_client = utf8mb4 */;
-CREATE TABLE `historial` (
-  `id` int unsigned NOT NULL AUTO_INCREMENT,
-  `tarea_id` int unsigned NOT NULL,
-  `parte` varchar(255) COLLATE utf8mb4_unicode_ci NOT NULL,
-  `accion` enum('hecha','aprobar','devolver','reabrir') COLLATE utf8mb4_unicode_ci NOT NULL,
-  `por_tutor_id` int unsigned DEFAULT NULL,
-  `por_tutelado_id` int unsigned DEFAULT NULL,
-  `creado_en` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  PRIMARY KEY (`id`),
-  KEY `idx_tarea` (`tarea_id`),
-  KEY `por_tutor_id` (`por_tutor_id`),
-  KEY `por_tutelado_id` (`por_tutelado_id`),
-  CONSTRAINT `historial_ibfk_1` FOREIGN KEY (`tarea_id`) REFERENCES `tareas` (`id`) ON DELETE CASCADE,
-  CONSTRAINT `historial_ibfk_2` FOREIGN KEY (`por_tutor_id`) REFERENCES `tutores` (`id`) ON DELETE CASCADE,
-  CONSTRAINT `historial_ibfk_3` FOREIGN KEY (`por_tutelado_id`) REFERENCES `tutelados` (`id`) ON DELETE CASCADE
-) ENGINE=InnoDB AUTO_INCREMENT=100 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
-/*!40101 SET character_set_client = @saved_cs_client */;
+DROP TABLE IF EXISTS `partes`;
+DROP TABLE IF EXISTS `tareas`;
+DROP TABLE IF EXISTS `tutelado_materias`;
+DROP TABLE IF EXISTS `vinculos`;
+DROP TABLE IF EXISTS `invitaciones`;
+DROP TABLE IF EXISTS `tutelados`;
+DROP TABLE IF EXISTS `tutores`;
 
---
--- Table structure for table `intentos_login`
---
-
+-- Tablas del sistema UNIOR Notas
+DROP TABLE IF EXISTS `auditoria_notas`;
+DROP TABLE IF EXISTS `notas`;
+DROP TABLE IF EXISTS `inscripciones`;
+DROP TABLE IF EXISTS `ofertas`;
+DROP TABLE IF EXISTS `modulos`;
+DROP TABLE IF EXISTS `materias`;
+DROP TABLE IF EXISTS `usuarios`;
 DROP TABLE IF EXISTS `intentos_login`;
-/*!40101 SET @saved_cs_client     = @@character_set_client */;
-/*!50503 SET character_set_client = utf8mb4 */;
+
+SET FOREIGN_KEY_CHECKS = 1;
+
 CREATE TABLE `intentos_login` (
   `id` int unsigned NOT NULL AUTO_INCREMENT,
   `clave` varchar(255) COLLATE utf8mb4_unicode_ci NOT NULL,
@@ -54,220 +35,116 @@ CREATE TABLE `intentos_login` (
   `bloqueado_hasta` int unsigned NOT NULL DEFAULT '0',
   PRIMARY KEY (`id`),
   UNIQUE KEY `uq_clave` (`clave`)
-) ENGINE=InnoDB AUTO_INCREMENT=7 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
-/*!40101 SET character_set_client = @saved_cs_client */;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
---
--- Table structure for table `invitaciones`
---
-
-DROP TABLE IF EXISTS `invitaciones`;
-/*!40101 SET @saved_cs_client     = @@character_set_client */;
-/*!50503 SET character_set_client = utf8mb4 */;
-CREATE TABLE `invitaciones` (
+CREATE TABLE `usuarios` (
   `id` int unsigned NOT NULL AUTO_INCREMENT,
-  `tutelado_id` int unsigned NOT NULL,
-  `tutor_id` int unsigned NOT NULL COMMENT 'tutor invitado: es quien debe aceptar',
-  `invitado_por` int unsigned NOT NULL,
-  `tipo` enum('vinculo','responsable','relevo') CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL COMMENT 'vinculo: ser tutor; responsable: pasar a ser el responsable; relevo: igual, y quien invita sale al aceptar',
+  `nombre` varchar(100) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `email` varchar(255) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `codigo` varchar(30) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `password` varchar(255) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `rol` enum('estudiante','docente','administrativo') COLLATE utf8mb4_unicode_ci NOT NULL,
+  `semestre` tinyint unsigned DEFAULT NULL,
+  `foto` varchar(255) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `activo` tinyint(1) NOT NULL DEFAULT '1',
+  `debe_cambiar_password` tinyint(1) NOT NULL DEFAULT '0',
   `creado_en` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (`id`),
-  UNIQUE KEY `uq_invitacion` (`tutelado_id`,`tutor_id`,`tipo`),
-  KEY `idx_invitado` (`tutor_id`),
-  KEY `idx_invitador` (`invitado_por`),
-  CONSTRAINT `invitaciones_ibfk_1` FOREIGN KEY (`tutelado_id`) REFERENCES `tutelados` (`id`) ON DELETE CASCADE,
-  CONSTRAINT `invitaciones_ibfk_2` FOREIGN KEY (`tutor_id`) REFERENCES `tutores` (`id`) ON DELETE CASCADE,
-  CONSTRAINT `invitaciones_ibfk_3` FOREIGN KEY (`invitado_por`) REFERENCES `tutores` (`id`) ON DELETE CASCADE
-) ENGINE=InnoDB AUTO_INCREMENT=14 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
-/*!40101 SET character_set_client = @saved_cs_client */;
-
---
--- Table structure for table `partes`
---
-
-DROP TABLE IF EXISTS `partes`;
-/*!40101 SET @saved_cs_client     = @@character_set_client */;
-/*!50503 SET character_set_client = utf8mb4 */;
-CREATE TABLE `partes` (
-  `id` int unsigned NOT NULL AUTO_INCREMENT,
-  `tarea_id` int unsigned NOT NULL,
-  `titulo` varchar(255) COLLATE utf8mb4_unicode_ci NOT NULL,
-  `orden` int NOT NULL DEFAULT '0',
-  `estado` enum('pendiente','hecha','aprobada') COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'pendiente',
-  `comentario` varchar(500) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT '',
-  `devuelta` tinyint(1) NOT NULL DEFAULT '0',
-  `revisada_por` int unsigned DEFAULT NULL,
-  PRIMARY KEY (`id`),
-  KEY `idx_tarea` (`tarea_id`),
-  KEY `revisada_por` (`revisada_por`),
-  CONSTRAINT `partes_ibfk_1` FOREIGN KEY (`tarea_id`) REFERENCES `tareas` (`id`) ON DELETE CASCADE,
-  CONSTRAINT `partes_ibfk_2` FOREIGN KEY (`revisada_por`) REFERENCES `tutores` (`id`) ON DELETE SET NULL
-) ENGINE=InnoDB AUTO_INCREMENT=31 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
-/*!40101 SET character_set_client = @saved_cs_client */;
-
---
--- Table structure for table `personal_tareas`
---
-
-DROP TABLE IF EXISTS `personal_partes`;
-DROP TABLE IF EXISTS `personal_tareas`;
-CREATE TABLE `personal_tareas` (
-  `id` int unsigned NOT NULL AUTO_INCREMENT,
-  `url` varchar(255) COLLATE utf8mb4_unicode_ci NOT NULL,
-  `persona_id` int unsigned NOT NULL COMMENT 'cuenta (tutores.id) dueña de la tarea',
-  `materia_id` int unsigned DEFAULT NULL,
-  `titulo` varchar(255) COLLATE utf8mb4_unicode_ci NOT NULL,
-  `descripcion` text COLLATE utf8mb4_unicode_ci,
-  `fecha_limite` date DEFAULT NULL COMMENT 'opcional',
-  PRIMARY KEY (`id`),
-  UNIQUE KEY `uq_personal_url` (`url`),
-  KEY `idx_persona` (`persona_id`),
-  KEY `idx_personal_materia` (`materia_id`),
-  CONSTRAINT `personal_tareas_ibfk_1` FOREIGN KEY (`persona_id`) REFERENCES `tutores` (`id`) ON DELETE CASCADE,
-  CONSTRAINT `fk_personal_tarea_materia` FOREIGN KEY (`materia_id`) REFERENCES `materias` (`id`) ON DELETE SET NULL
+  UNIQUE KEY `uq_usuario_email` (`email`),
+  UNIQUE KEY `uq_usuario_codigo` (`codigo`),
+  KEY `idx_usuario_rol_activo` (`rol`, `activo`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
---
--- Table structure for table `personal_partes`
---
-
-CREATE TABLE `personal_partes` (
-  `id` int unsigned NOT NULL AUTO_INCREMENT,
-  `tarea_id` int unsigned NOT NULL,
-  `titulo` varchar(255) COLLATE utf8mb4_unicode_ci NOT NULL,
-  `orden` int NOT NULL DEFAULT '0',
-  `estado` enum('pendiente','completada') COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'pendiente',
-  `completada_en` datetime DEFAULT NULL,
-  PRIMARY KEY (`id`),
-  KEY `idx_personal_tarea` (`tarea_id`),
-  CONSTRAINT `personal_partes_ibfk_1` FOREIGN KEY (`tarea_id`) REFERENCES `personal_tareas` (`id`) ON DELETE CASCADE
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
-
---
--- Table structure for table `materias`
---
-
-DROP TABLE IF EXISTS `tutelado_materias`;
-DROP TABLE IF EXISTS `materias`;
 CREATE TABLE `materias` (
   `id` int unsigned NOT NULL AUTO_INCREMENT,
-  `tutor_id` int unsigned DEFAULT NULL COMMENT 'NULL = materia oficial de Bolivia; con id = materia extra del tutor',
-  `nombre` varchar(100) COLLATE utf8mb4_unicode_ci NOT NULL,
-  `campo` varchar(80) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
-  `nivel_escolar` varchar(60) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
-  `color` char(7) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT '#4f46e5',
-  `es_base` tinyint(1) NOT NULL DEFAULT '0',
+  `nombre` varchar(120) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `semestre` tinyint unsigned NOT NULL,
+  `color` char(7) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT '#9e0b0f',
   PRIMARY KEY (`id`),
-  KEY `idx_materia_tutor` (`tutor_id`),
-  CONSTRAINT `fk_materia_tutor` FOREIGN KEY (`tutor_id`) REFERENCES `tutores` (`id`) ON DELETE CASCADE
+  UNIQUE KEY `uq_materia_nombre_semestre` (`nombre`, `semestre`),
+  CONSTRAINT `chk_materia_semestre` CHECK (`semestre` BETWEEN 1 AND 9)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
---
--- Table structure for table `tutelado_materias`
---
+CREATE TABLE `modulos` (
+  `id` int unsigned NOT NULL AUTO_INCREMENT,
+  `gestion` varchar(20) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `numero` tinyint unsigned NOT NULL,
+  `fecha_inicio` date NOT NULL,
+  `fecha_fin` date NOT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_modulo_gestion_numero` (`gestion`, `numero`),
+  CONSTRAINT `chk_modulo_fechas` CHECK (`fecha_inicio` <= `fecha_fin`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
-CREATE TABLE `tutelado_materias` (
-  `tutelado_id` int unsigned NOT NULL,
+CREATE TABLE `ofertas` (
+  `id` int unsigned NOT NULL AUTO_INCREMENT,
   `materia_id` int unsigned NOT NULL,
-  PRIMARY KEY (`tutelado_id`,`materia_id`),
-  KEY `idx_tm_materia` (`materia_id`),
-  CONSTRAINT `fk_tm_tutelado` FOREIGN KEY (`tutelado_id`) REFERENCES `tutelados` (`id`) ON DELETE CASCADE,
-  CONSTRAINT `fk_tm_materia` FOREIGN KEY (`materia_id`) REFERENCES `materias` (`id`) ON DELETE CASCADE
+  `modulo_id` int unsigned NOT NULL,
+  `docente_id` int unsigned DEFAULT NULL,
+  `turno` enum('MAÑANA','TARDE','NOCHE') COLLATE utf8mb4_unicode_ci NOT NULL,
+  `hora_inicio` time NOT NULL,
+  `hora_fin` time NOT NULL,
+  `aula` varchar(60) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `fecha_cierre` date NOT NULL,
+  PRIMARY KEY (`id`),
+  KEY `idx_oferta_modulo` (`modulo_id`),
+  KEY `idx_oferta_docente` (`docente_id`),
+  KEY `idx_oferta_materia` (`materia_id`),
+  CONSTRAINT `fk_oferta_materia` FOREIGN KEY (`materia_id`) REFERENCES `materias` (`id`) ON DELETE RESTRICT,
+  CONSTRAINT `fk_oferta_modulo` FOREIGN KEY (`modulo_id`) REFERENCES `modulos` (`id`) ON DELETE RESTRICT,
+  CONSTRAINT `fk_oferta_docente` FOREIGN KEY (`docente_id`) REFERENCES `usuarios` (`id`) ON DELETE SET NULL,
+  CONSTRAINT `chk_oferta_horas` CHECK (`hora_inicio` < `hora_fin`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
---
--- Table structure for table `tareas`
---
-
-DROP TABLE IF EXISTS `tareas`;
-/*!40101 SET @saved_cs_client     = @@character_set_client */;
-/*!50503 SET character_set_client = utf8mb4 */;
-CREATE TABLE `tareas` (
+CREATE TABLE `inscripciones` (
   `id` int unsigned NOT NULL AUTO_INCREMENT,
-  `url` varchar(255) COLLATE utf8mb4_unicode_ci NOT NULL,
-  `tutelado_id` int unsigned NOT NULL,
-  `materia_id` int unsigned DEFAULT NULL,
-  `creada_por` int unsigned NOT NULL,
-  `titulo` varchar(255) COLLATE utf8mb4_unicode_ci NOT NULL,
-  `descripcion` text COLLATE utf8mb4_unicode_ci,
-  `fecha_limite` date DEFAULT NULL,
+  `oferta_id` int unsigned NOT NULL,
+  `estudiante_id` int unsigned NOT NULL,
+  `creado_en` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (`id`),
-  UNIQUE KEY `uq_url` (`url`),
-  KEY `idx_tutelado` (`tutelado_id`),
-  KEY `idx_tarea_materia` (`materia_id`),
-  KEY `creada_por` (`creada_por`),
-  CONSTRAINT `tareas_ibfk_1` FOREIGN KEY (`tutelado_id`) REFERENCES `tutelados` (`id`) ON DELETE CASCADE,
-  CONSTRAINT `tareas_ibfk_2` FOREIGN KEY (`creada_por`) REFERENCES `tutores` (`id`) ON DELETE CASCADE,
-  CONSTRAINT `fk_tarea_materia` FOREIGN KEY (`materia_id`) REFERENCES `materias` (`id`) ON DELETE SET NULL
-) ENGINE=InnoDB AUTO_INCREMENT=15 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
-/*!40101 SET character_set_client = @saved_cs_client */;
-
---
--- Table structure for table `tutelados`
---
-
-DROP TABLE IF EXISTS `tutelados`;
-/*!40101 SET @saved_cs_client     = @@character_set_client */;
-/*!50503 SET character_set_client = utf8mb4 */;
-CREATE TABLE `tutelados` (
-  `id` int unsigned NOT NULL AUTO_INCREMENT,
-  `nombre` varchar(255) COLLATE utf8mb4_unicode_ci NOT NULL,
-  `alias` varchar(60) COLLATE utf8mb4_unicode_ci NOT NULL,
-  `curso` varchar(60) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
-  `password` varchar(255) COLLATE utf8mb4_unicode_ci NOT NULL,
-  `creado_por` int unsigned DEFAULT NULL,
-  PRIMARY KEY (`id`),
-  UNIQUE KEY `uq_tutelado_alias` (`alias`),
-  KEY `fk_tutelado_creador` (`creado_por`),
-  CONSTRAINT `fk_tutelado_creador` FOREIGN KEY (`creado_por`) REFERENCES `tutores` (`id`) ON DELETE SET NULL
-) ENGINE=InnoDB AUTO_INCREMENT=6 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
-/*!40101 SET character_set_client = @saved_cs_client */;
-
---
--- Table structure for table `tutores`
---
-
-DROP TABLE IF EXISTS `tutores`;
-/*!40101 SET @saved_cs_client     = @@character_set_client */;
-/*!50503 SET character_set_client = utf8mb4 */;
-CREATE TABLE `tutores` (
-  `id` int unsigned NOT NULL AUTO_INCREMENT,
-  `nombre` varchar(255) COLLATE utf8mb4_unicode_ci NOT NULL,
-  `email` varchar(255) COLLATE utf8mb4_unicode_ci NOT NULL,
-  `password` varchar(255) COLLATE utf8mb4_unicode_ci NOT NULL,
-  `token` varchar(255) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
-  `token_expira` int unsigned DEFAULT NULL,
-  `confirmado` tinyint(1) NOT NULL DEFAULT '0',
-  `nivel` enum('tutoria','personal') COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'tutoria',
-  PRIMARY KEY (`id`),
-  UNIQUE KEY `uq_tutor_email` (`email`)
-) ENGINE=InnoDB AUTO_INCREMENT=4 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
-/*!40101 SET character_set_client = @saved_cs_client */;
-
---
--- Table structure for table `vinculos`
---
-
-DROP TABLE IF EXISTS `vinculos`;
-/*!40101 SET @saved_cs_client     = @@character_set_client */;
-/*!50503 SET character_set_client = utf8mb4 */;
-CREATE TABLE `vinculos` (
-  `tutor_id` int unsigned NOT NULL,
-  `tutelado_id` int unsigned NOT NULL,
-  PRIMARY KEY (`tutor_id`,`tutelado_id`),
-  KEY `tutelado_id` (`tutelado_id`),
-  CONSTRAINT `vinculos_ibfk_1` FOREIGN KEY (`tutor_id`) REFERENCES `tutores` (`id`) ON DELETE CASCADE,
-  CONSTRAINT `vinculos_ibfk_2` FOREIGN KEY (`tutelado_id`) REFERENCES `tutelados` (`id`) ON DELETE CASCADE
+  UNIQUE KEY `uq_inscripcion` (`oferta_id`, `estudiante_id`),
+  KEY `idx_inscripcion_estudiante` (`estudiante_id`),
+  CONSTRAINT `fk_inscripcion_oferta` FOREIGN KEY (`oferta_id`) REFERENCES `ofertas` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `fk_inscripcion_estudiante` FOREIGN KEY (`estudiante_id`) REFERENCES `usuarios` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
-/*!40101 SET character_set_client = @saved_cs_client */;
-/*!40103 SET TIME_ZONE=@OLD_TIME_ZONE */;
 
-/*!40101 SET SQL_MODE=@OLD_SQL_MODE */;
-/*!40014 SET FOREIGN_KEY_CHECKS=@OLD_FOREIGN_KEY_CHECKS */;
-/*!40014 SET UNIQUE_CHECKS=@OLD_UNIQUE_CHECKS */;
-/*!40101 SET CHARACTER_SET_CLIENT=@OLD_CHARACTER_SET_CLIENT */;
-/*!40101 SET CHARACTER_SET_RESULTS=@OLD_CHARACTER_SET_RESULTS */;
-/*!40101 SET COLLATION_CONNECTION=@OLD_COLLATION_CONNECTION */;
-/*!40111 SET SQL_NOTES=@OLD_SQL_NOTES */;
+CREATE TABLE `notas` (
+  `id` int unsigned NOT NULL AUTO_INCREMENT,
+  `inscripcion_id` int unsigned NOT NULL,
+  `valor` tinyint unsigned NOT NULL,
+  `valor_original` tinyint unsigned DEFAULT NULL COMMENT 'Primera nota validada y publicada; no se sobreescribe en rectificaciones',
+  `estado` enum('borrador','enviada','observada','publicada') COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'borrador',
+  `observacion` varchar(500) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `cargada_por` int unsigned DEFAULT NULL,
+  `enviada_en` datetime DEFAULT NULL,
+  `validada_por` int unsigned DEFAULT NULL,
+  `publicada_en` datetime DEFAULT NULL,
+  `primera_vista_en` datetime DEFAULT NULL,
+  `actualizada_en` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_nota_inscripcion` (`inscripcion_id`),
+  KEY `idx_nota_estado` (`estado`),
+  KEY `fk_nota_cargada_por` (`cargada_por`),
+  KEY `fk_nota_validada_por` (`validada_por`),
+  CONSTRAINT `fk_nota_inscripcion` FOREIGN KEY (`inscripcion_id`) REFERENCES `inscripciones` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `fk_nota_cargada_por` FOREIGN KEY (`cargada_por`) REFERENCES `usuarios` (`id`) ON DELETE SET NULL,
+  CONSTRAINT `fk_nota_validada_por` FOREIGN KEY (`validada_por`) REFERENCES `usuarios` (`id`) ON DELETE SET NULL,
+  CONSTRAINT `chk_nota_rango` CHECK (`valor` BETWEEN 0 AND 100)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- Dump completed on 2026-12-07  9:57:14
+CREATE TABLE `auditoria_notas` (
+  `id` int unsigned NOT NULL AUTO_INCREMENT,
+  `nota_id` int unsigned NOT NULL,
+  `usuario_id` int unsigned NOT NULL,
+  `accion` enum('cargar','enviar','observar','validar_publicar','rectificar') COLLATE utf8mb4_unicode_ci NOT NULL,
+  `valor_anterior` tinyint unsigned DEFAULT NULL,
+  `valor_nuevo` tinyint unsigned NOT NULL,
+  `motivo` varchar(500) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `created_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  KEY `idx_auditoria_nota` (`nota_id`),
+  KEY `idx_auditoria_usuario` (`usuario_id`),
+  KEY `idx_auditoria_fecha` (`created_at`),
+  CONSTRAINT `fk_auditoria_nota` FOREIGN KEY (`nota_id`) REFERENCES `notas` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `fk_auditoria_usuario` FOREIGN KEY (`usuario_id`) REFERENCES `usuarios` (`id`) ON DELETE RESTRICT
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

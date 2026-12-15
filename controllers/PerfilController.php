@@ -2,27 +2,21 @@
 
 namespace Controllers;
 
-use Model\Tutelado;
-use Model\Tutor;
+use Model\Usuario;
 use MVC\Router;
 
 class PerfilController
 {
-    /** Lee un campo de $_POST como texto; si llega un arreglo u otro tipo, devuelve ''. */
     private static function texto(string $clave): string
     {
         $v = $_POST[$clave] ?? '';
         return is_string($v) ? $v : '';
     }
 
-    /** Carga la cuenta de la sesión: el rol decide la tabla (tutor y personal: tutores; tutelado: tutelados). */
-    private static function cuentaActual(): Tutor|Tutelado
+    private static function cuentaActual(): Usuario
     {
-        $cuenta = in_array($_SESSION['rol'], ['tutor', 'personal'], true)
-            ? Tutor::find((int) $_SESSION['id'])
-            : Tutelado::find((int) $_SESSION['id']);
-        if (!$cuenta) {
-            // La cuenta ya no existe: se cierra la sesión
+        $cuenta = Usuario::find((int) $_SESSION['id']);
+        if (!$cuenta || !(int) $cuenta->activo) {
             $_SESSION = [];
             header('Location: /');
             exit;
@@ -33,71 +27,111 @@ class PerfilController
     public static function perfil(Router $router)
     {
         isAuth();
-        $alertas = [];
+        Usuario::limpiarAlertas();
         $usuario = self::cuentaActual();
-        $esTutor = $usuario instanceof Tutor;
 
         if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             verificarCsrf();
-            // El tutelado solo puede cambiar su nombre; el alias no se edita
             $usuario->nombre = trim(self::texto('nombre'));
-            if ($esTutor) {
-                $usuario->email = trim(self::texto('email'));
-            }
+            $email = trim(self::texto('email'));
+            $usuario->email = $email !== '' ? strtolower($email) : null;
 
             $alertas = $usuario->validar_perfil();
 
-            if (empty($alertas)) {
-                $existe = $esTutor ? Tutor::where('email', $usuario->email) : false;
-                if ($existe && (int) $existe->id !== (int) $usuario->id) {
-                    Tutor::setAlerta('error', 'Email no válido, el email pertenece a otra cuenta');
-                } else {
-                    $usuario->guardar();
-                    $_SESSION['nombre'] = $usuario->nombre;
-                    Tutor::setAlerta('exito', 'Guardado Correctamente');
+            if (empty($alertas['error']) && isset($_FILES['foto'])) {
+                $errorFoto = $usuario->guardarFotoSubida($_FILES['foto']);
+                if ($errorFoto !== null) {
+                    Usuario::setAlerta('error', $errorFoto);
                 }
-                $alertas = Tutor::getAlertas();
+            }
+
+            if (empty(Usuario::getAlertas()['error'])) {
+                if ($usuario->guardar()) {
+                    $_SESSION['nombre'] = $usuario->nombre;
+                    Usuario::setAlerta('exito', 'Perfil actualizado correctamente.');
+                } else {
+                    Usuario::setAlerta('error', 'No se pudieron guardar los cambios.');
+                }
             }
         }
 
         $router->render('perfil/perfil', [
             'titulo' => 'Perfil',
             'usuario' => $usuario,
-            'esTutor' => $esTutor,
-            'alertas' => $alertas,
+            'alertas' => Usuario::getAlertas(),
         ]);
     }
 
     public static function cambiar_password(Router $router)
     {
-        isAuth();
-        $alertas = [];
+        isAuth(false, true);
+        Usuario::limpiarAlertas();
+        $usuario = self::cuentaActual();
+        $obligatorio = (int) $usuario->debe_cambiar_password === 1;
 
         if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             verificarCsrf();
-            $usuario = self::cuentaActual();
-            // Solo estas dos entradas; no se usa sincronizar($_POST) para no aceptar otros campos
             $usuario->password_actual = self::texto('password_actual');
             $usuario->password_nuevo = self::texto('password_nuevo');
-            $alertas = $usuario->nuevo_password();
+            $confirmar = self::texto('password_confirmar');
 
-            if (empty($alertas)) {
-                if ($usuario->comprobar_password()) {
+            $alertas = $usuario->nuevo_password();
+            if ($confirmar !== '' && $usuario->password_nuevo !== $confirmar) {
+                Usuario::setAlerta('error', 'La confirmación no coincide con la nueva contraseña.');
+            }
+
+            if (empty(Usuario::getAlertas()['error'])) {
+                if (!$usuario->comprobar_password()) {
+                    Usuario::setAlerta('error', 'La contraseña actual es incorrecta.');
+                } else {
                     $usuario->password = $usuario->password_nuevo;
                     $usuario->hashPassword();
+                    $usuario->debe_cambiar_password = 0;
                     if ($usuario->guardar()) {
-                        Tutor::setAlerta('exito', 'Password Actualizado Correctamente');
+                        $_SESSION['debe_cambiar_password'] = false;
+                        if ($obligatorio) {
+                            header('Location: ' . $usuario->rutaInicio());
+                            exit;
+                        }
+                        Usuario::setAlerta('exito', 'Contraseña actualizada correctamente.');
+                    } else {
+                        Usuario::setAlerta('error', 'No se pudo actualizar la contraseña.');
                     }
-                } else {
-                    Tutor::setAlerta('error', 'Password Incorrecto');
                 }
-                $alertas = Tutor::getAlertas();
             }
         }
 
         $router->render('perfil/cambiar-password', [
-            'titulo' => 'Cambiar Password',
-            'alertas' => $alertas,
+            'titulo' => 'Cambiar Contraseña',
+            'obligatorio' => $obligatorio,
+            'usuario' => $usuario,
+            'alertas' => Usuario::getAlertas(),
         ]);
+    }
+
+    /** Sirve fotografías de perfil solo a usuarios autenticados. */
+    public static function foto()
+    {
+        isAuth();
+        $id = (int) ($_GET['id'] ?? 0);
+        $usuario = $id > 0 ? Usuario::find($id) : null;
+        $ruta = $usuario ? Usuario::resolverRutaFoto($usuario->foto) : null;
+        if (!$ruta) {
+            http_response_code(404);
+            exit;
+        }
+
+        $finfo = new \finfo(FILEINFO_MIME_TYPE);
+        $mime = $finfo->file($ruta);
+        if (!isset(FOTO_MIME_EXT[$mime])) {
+            http_response_code(404);
+            exit;
+        }
+
+        header('Content-Type: ' . $mime);
+        header('Content-Length: ' . filesize($ruta));
+        header('Cache-Control: private, max-age=3600');
+        readfile($ruta);
+        exit;
     }
 }

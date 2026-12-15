@@ -7,13 +7,15 @@ if (!$isDev) {
         error_log("Vite: falta public/build/.vite/manifest.json o la entrada src/scss/app.scss (falta npm run prod?)");
     }
 }
+$claseBody = !empty($soloImpresion) ? 'modo-impresion' : '';
 ?>
 <!DOCTYPE html>
 <html lang="es">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>SchoolTask | <?= $titulo ?? '' ; ?> </title>
+    <title><?= s(APP_NOMBRE) ?> | <?= s($titulo ?? '') ?></title>
+    <link rel="icon" type="image/webp" href="/img/logo-unior-white.webp">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700&family=Figtree:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -24,7 +26,7 @@ if (!$isDev) {
         <link rel="stylesheet" href="/build/<?= s($cssProd) ?>">
     <?php endif ?>
 </head>
-<body>
+<body<?= $claseBody !== '' ? ' class="' . s($claseBody) . '"' : '' ?>>
     <?= $contenido ?>
     <?= $script ?? '' ?>
 </body>

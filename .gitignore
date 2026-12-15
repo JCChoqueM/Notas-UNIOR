@@ -3,7 +3,9 @@ vendor/
 node_modules/
 public/build/
 database/seeders/fotos/
+storage/
 *.zip
 *.log
 *.sql.gz
 respaldos/
+.phpunit.result.cache

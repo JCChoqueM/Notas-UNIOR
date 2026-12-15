@@ -1,4 +1,4 @@
-<?php 
+<?php
 
 require __DIR__ . '/../vendor/autoload.php';
 
@@ -12,7 +12,7 @@ error_reporting(E_ALL);
 ini_set('display_errors', $esDesarrollo ? '1' : '0');
 ini_set('log_errors', '1');
 
-if (session_status() === PHP_SESSION_NONE) {
+if (PHP_SAPI !== 'cli' && session_status() === PHP_SESSION_NONE) {
     // Cookie de sesion: no legible desde JavaScript, no se envia en peticiones de otros sitios y,
     // si APP_URL es https, solo viaja por HTTPS
     ini_set('session.use_strict_mode', '1');
@@ -26,9 +26,12 @@ if (session_status() === PHP_SESSION_NONE) {
     session_start();
 }
 
-require 'funciones.php';
-enviarCabecerasSeguridad();
-require 'database.php';
+require_once __DIR__ . '/config.php';
+require_once __DIR__ . '/funciones.php';
+if (PHP_SAPI !== 'cli') {
+    enviarCabecerasSeguridad();
+}
+require_once __DIR__ . '/database.php';
 
 // Conectarnos a la base de datos
 use Model\ActiveRecord;
