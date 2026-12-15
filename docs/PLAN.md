@@ -18,11 +18,11 @@ Estado: **plan, sin programar**. Fuente de requisitos: el perfil de Julio Cesar 
 |---|---|---|
 | D1 | Framework | **Decidido: se mantiene el MVC propio de SchoolTask. Sin Laravel.** |
 | D2 | Escala de notas | Entero de 0 a 100, aprobado con 51. **El perfil no lo define.** En configuración. |
-| D3 | Qué nota se registra | Una nota final por estudiante, materia y módulo. Sin parciales. |
+| D3 | Qué nota se registra | Tres componentes ponderados por materia y módulo: 1.er parcial (35%), 2.do parcial (35%) y examen final (30%), calculando la nota final entera (0–100). |
 | D4 | Quién valida y rectifica | Rol administrativo. |
 | D5 | Acceso | Correo o código de estudiante. Sin registro público: las cuentas las crea el administrativo. |
 | D6 | Correo SMTP | No obligatorio. El administrativo restablece contraseñas y se obliga a cambiarlas al entrar. |
-| D7 | Datos de demostración | Personas ficticias; materias, turnos y fechas reales del Anexo G. |
+| D7 | Datos de demostración | Personas ficticias (2 docentes y 6 estudiantes de 8.º semestre, más 1 administrativo); materias, turnos y fechas reales de 8.º semestre del Anexo G para demostración ágil, con botón de reinicio en panel administrativo. |
 
 El perfil todavía nombra Laravel: corregirlo (sección 10).
 
