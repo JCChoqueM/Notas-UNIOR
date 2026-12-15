@@ -55,3 +55,33 @@ document.addEventListener('click', (e) => {
   btn.setAttribute('aria-pressed', String(ver));
   btn.setAttribute('aria-label', ver ? 'Ocultar contraseña' : 'Ver contraseña');
 });
+
+// Autocompletado de usuarios demo en la pantalla de inicio de sesión
+document.addEventListener('click', (e) => {
+  const demoBtn = e.target.closest('[data-demo-user]');
+  if (!demoBtn) return;
+
+  const form = document.querySelector('.auth-pagina.login form');
+  const inputIdent = document.querySelector('#identificador');
+  const inputPass = document.querySelector('#password');
+  const autoSubmit = document.querySelector('#demo-auto-submit');
+  if (!form || !inputIdent || !inputPass) return;
+
+  inputIdent.value = demoBtn.dataset.demoUser || '';
+  inputPass.value = demoBtn.dataset.demoPass || '';
+
+  document.querySelectorAll('[data-demo-user].activo').forEach((b) => b.classList.remove('activo'));
+  demoBtn.classList.add('activo');
+
+  [inputIdent, inputPass].forEach((el) => {
+    el.classList.remove('campo-autocompletado');
+    void el.offsetWidth;
+    el.classList.add('campo-autocompletado');
+  });
+
+  if (autoSubmit?.checked) {
+    form.requestSubmit ? form.requestSubmit() : form.submit();
+  } else {
+    form.querySelector('input[type="submit"]')?.focus();
+  }
+});

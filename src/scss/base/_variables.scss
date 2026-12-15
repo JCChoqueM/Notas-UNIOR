@@ -8,20 +8,28 @@ $tablet: 768px;
 $desktop: 1024px;
 $desktopXL: 1280px;
 
-// Colores base (compatibilidad con reglas Sass existentes)
-$cyan: #0891b2;
-$azul: #2563eb;
-$indigo: #4f46e5;
-$indigoOscuro: #3730a3;
-$morado: #7c3aed;
-$naranja: #d97706;
-$rosa: #db2777;
+// Paleta institucional UNIOR (escudo carmesí, dorado y carbón)
+$uniorCarmesi: #9e0b0f;
+$uniorCarmesiOscuro: #73080b;
+$uniorCarmesiProfundo: #3b070b;
+$uniorDorado: #ee8c00;
+$uniorDoradoSuave: #f59e0b;
+$uniorCarbon: #181312;
+
+// Colores base (alineados a la identidad UNIOR)
+$cyan: $uniorCarmesi;
+$azul: #b91c1c;
+$indigo: $uniorCarmesi;
+$indigoOscuro: $uniorCarmesiOscuro;
+$morado: $uniorCarmesiOscuro;
+$naranja: $uniorDorado;
+$rosa: #b91c1c;
 
 $blanco: #ffffff;
-$gris: #64748b;
-$grisOscuro: #334155;
-$grisClaro: #f1f5f9;
-$negro: #0f172a;
+$gris: #726561;
+$grisOscuro: #4c403c;
+$grisClaro: #f5f1ee;
+$negro: $uniorCarbon;
 
 $rojo: #dc2626;
 $verde: #16a34a;

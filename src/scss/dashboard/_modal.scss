@@ -43,7 +43,7 @@
       justify-content: space-between;
     }
     .submit-nueva-tarea {
-      @include m.boton(v.$indigo, v.$blanco);
+      @include m.boton(v.$uniorCarmesi, v.$blanco);
     }
     .cerrar-modal {
       @include m.boton(v.$naranja, v.$blanco);

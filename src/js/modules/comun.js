@@ -102,7 +102,7 @@ export function chipFecha(t) {
 
 export function chipMateria(m) {
   if (!m || !m.nombre) return '';
-  const color = /^#[0-9a-f]{6}$/i.test(m.color || '') ? m.color : '#4f46e5';
+  const color = /^#[0-9a-f]{6}$/i.test(m.color || '') ? m.color : '#9e0b0f';
   return `<span class="materia-tag" data-color="${esc(color)}" title="Materia: ${esc(m.nombre)}">
     <i class="materia-dot" aria-hidden="true"></i>
     <span>${esc(m.nombre)}</span>

@@ -255,10 +255,10 @@
   }
 
   &.activo {
-    background: v.$indigo;
-    border-color: v.$indigo;
+    background: var(--accent);
+    border-color: var(--accent);
     color: #fff;
-    box-shadow: 0 2px 8px rgba(79, 70, 229, 0.28);
+    box-shadow: 0 2px 8px rgba(158, 11, 15, 0.28);
 
     b {
       background: rgba(255, 255, 255, 0.22);

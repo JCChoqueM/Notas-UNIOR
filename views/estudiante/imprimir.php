@@ -1,0 +1,59 @@
+<div class="hoja-impresion">
+    <div class="imp-acciones no-imprimir">
+        <button type="button" class="btn-prim" data-accion="imprimir">Imprimir / Guardar PDF</button>
+        <a href="/mis-calificaciones" class="btn-sec">Volver</a>
+    </div>
+
+    <header class="imp-cabecera">
+        <div class="imp-marca">
+            <div class="imp-logo-box">
+                <img src="/img/logo-unior-white.webp" alt="UNIOR — Universidad Privada de Oruro" class="imp-logo">
+            </div>
+            <div>
+                <h1>Universidad Privada de Oruro — UNIOR</h1>
+                <p>Carrera de <?= s(APP_CARRERA) ?> · Historial de Calificaciones Publicadas</p>
+            </div>
+        </div>
+        <div class="imp-meta">
+            <p><strong>Estudiante:</strong> <?= s($estudiante->nombre) ?></p>
+            <p><strong>Código:</strong> <?= s($estudiante->codigo ?? '—') ?></p>
+            <p><strong>Emisión:</strong> <?= date('Y-m-d H:i') ?></p>
+        </div>
+    </header>
+
+    <table class="tabla-impresion">
+        <thead>
+            <tr>
+                <th>Gestión</th>
+                <th>Módulo</th>
+                <th>Semestre</th>
+                <th>Asignatura</th>
+                <th>Docente</th>
+                <th>Nota</th>
+                <th>Resultado</th>
+                <th>Publicación</th>
+            </tr>
+        </thead>
+        <tbody>
+            <?php if (empty($publicadas)): ?>
+                <tr><td colspan="8">No hay calificaciones publicadas.</td></tr>
+            <?php else: ?>
+                <?php foreach ($publicadas as $n):
+                    $val = (int) $n['valor'];
+                ?>
+                    <tr>
+                        <td><?= s($n['gestion']) ?></td>
+                        <td>Módulo <?= (int) $n['modulo_numero'] ?></td>
+                        <td><?= (int) $n['semestre'] ?>.º</td>
+                        <td><?= s($n['materia_nombre']) ?></td>
+                        <td><?= s($n['docente_nombre'] ?? 'Por asignar') ?></td>
+                        <td><strong><?= $val ?></strong></td>
+                        <td><?= $val >= NOTA_APROBACION ? 'Aprobado' : 'Reprobado' ?></td>
+                        <td><?= s($n['publicada_en']) ?></td>
+                    </tr>
+                <?php endforeach; ?>
+            <?php endif; ?>
+        </tbody>
+    </table>
+</div>
+<?php $script = vite_script('src/js/notas-ui.js'); ?>
