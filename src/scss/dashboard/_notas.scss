@@ -372,7 +372,19 @@
 .celda-acciones {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   gap: 0.4rem 0.8rem;
+}
+
+.btn-prim.btn-sm {
+  min-height: 3.6rem;
+  padding: 0.6rem 1.1rem;
+  font-size: 1.3rem;
+
+  @include m.tablet {
+    min-height: 0;
+    padding: 0.55rem 1.1rem;
+  }
 }
 
 .input-nota {

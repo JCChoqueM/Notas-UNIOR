@@ -32,6 +32,98 @@
         </form>
     </div>
 
+    <h3 class="subtitulo">
+        Solicitudes de rectificación de docentes
+        <?php if (!empty($solicitudesPendientes)): ?>
+            <span class="chip"><?= count($solicitudesPendientes) ?> pendiente(s)</span>
+        <?php endif; ?>
+    </h3>
+    <?php if (empty($solicitudesPendientes)): ?>
+        <div class="aviso-estado aviso-publicada">
+            No hay solicitudes de rectificación pendientes de aprobación.
+        </div>
+    <?php else: ?>
+        <div class="aviso-estado aviso-borrador">
+            <strong><?= count($solicitudesPendientes) ?> solicitud(es) pendiente(s):</strong> revisa el motivo y el desglose propuesto por el docente antes de aprobar o rechazar.
+        </div>
+        <div class="tabla-responsive">
+            <table class="tabla-datos">
+                <thead>
+                    <tr>
+                        <th>Módulo / Materia</th>
+                        <th>Docente</th>
+                        <th>Estudiante</th>
+                        <th>Actual (1P/2P/EF)</th>
+                        <th>Propuesta (1P/2P/EF)</th>
+                        <th>Motivo</th>
+                        <th>Acciones</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <?php foreach ($solicitudesPendientes as $sol):
+                        $actDesglose = (int) $sol['parcial_1_actual'] . ' / ' . (int) $sol['parcial_2_actual'] . ' / ' . (int) $sol['examen_final_actual'];
+                        $propDesglose = (int) $sol['parcial_1_nuevo'] . ' / ' . (int) $sol['parcial_2_nuevo'] . ' / ' . (int) $sol['examen_final_nuevo'];
+                    ?>
+                        <tr>
+                            <td data-label="Módulo / Materia">
+                                <strong><?= s($sol['materia_nombre']) ?></strong>
+                                <small class="nota d-block"><?= s($sol['gestion']) ?> · Mód. <?= (int) $sol['modulo_numero'] ?></small>
+                            </td>
+                            <td data-label="Docente">
+                                <?= s($sol['docente_nombre']) ?>
+                                <small class="nota d-block"><?= s($sol['creada_en']) ?></small>
+                            </td>
+                            <td data-label="Estudiante">
+                                <?= s($sol['estudiante_nombre']) ?>
+                                <small class="nota">(<?= s($sol['estudiante_codigo'] ?? '') ?>)</small>
+                            </td>
+                            <td data-label="Actual">
+                                <strong><?= $sol['valor_actual'] !== null ? (int) $sol['valor_actual'] : '—' ?></strong>
+                                <small class="nota d-block"><?= $actDesglose ?></small>
+                            </td>
+                            <td data-label="Propuesta">
+                                <strong class="texto-aviso"><?= (int) $sol['valor_nuevo'] ?></strong>
+                                <small class="nota d-block"><?= $propDesglose ?></small>
+                            </td>
+                            <td data-label="Motivo"><?= s($sol['motivo']) ?></td>
+                            <td data-label="Acciones" class="celda-acciones">
+                                <button
+                                    type="button"
+                                    class="btn-prim btn-sm js-aprobar-solicitud"
+                                    data-id="<?= (int) $sol['id'] ?>"
+                                    data-estudiante="<?= s($sol['estudiante_nombre']) ?>"
+                                    data-materia="<?= s($sol['materia_nombre']) ?>"
+                                    data-docente="<?= s($sol['docente_nombre']) ?>"
+                                    data-actual="<?= $sol['valor_actual'] !== null ? (int) $sol['valor_actual'] : '—' ?>"
+                                    data-actual-desglose="<?= s($actDesglose) ?>"
+                                    data-nuevo="<?= (int) $sol['valor_nuevo'] ?>"
+                                    data-propuesta-desglose="<?= s($propDesglose) ?>"
+                                    data-motivo="<?= s($sol['motivo']) ?>">
+                                    Aprobar
+                                </button>
+                                <button
+                                    type="button"
+                                    class="btn-link peligro js-rechazar-solicitud"
+                                    data-id="<?= (int) $sol['id'] ?>"
+                                    data-estudiante="<?= s($sol['estudiante_nombre']) ?>"
+                                    data-materia="<?= s($sol['materia_nombre']) ?>"
+                                    data-docente="<?= s($sol['docente_nombre']) ?>"
+                                    data-actual="<?= $sol['valor_actual'] !== null ? (int) $sol['valor_actual'] : '—' ?>"
+                                    data-nuevo="<?= (int) $sol['valor_nuevo'] ?>"
+                                    data-motivo="<?= s($sol['motivo']) ?>">
+                                    Rechazar
+                                </button>
+                                <button type="button" class="btn-link js-historial-nota" data-id="<?= (int) $sol['nota_id'] ?>">
+                                    Auditoría
+                                </button>
+                            </td>
+                        </tr>
+                    <?php endforeach; ?>
+                </tbody>
+            </table>
+        </div>
+    <?php endif; ?>
+
     <?php if (!empty($gruposEnviadas)): ?>
         <h3 class="subtitulo">Pendientes de validación</h3>
         <?php foreach ($gruposEnviadas as $g): ?>
@@ -157,6 +249,61 @@
             </tbody>
         </table>
     </div>
+
+    <?php if (!empty($solicitudesHistorial)): ?>
+        <h3 class="subtitulo">Historial de solicitudes resueltas</h3>
+        <div class="tabla-responsive">
+            <table class="tabla-datos">
+                <thead>
+                    <tr>
+                        <th>Módulo / Materia</th>
+                        <th>Docente</th>
+                        <th>Estudiante</th>
+                        <th>Propuesta</th>
+                        <th>Motivo</th>
+                        <th>Estado</th>
+                        <th>Respuesta Coordinación</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <?php foreach ($solicitudesHistorial as $sh):
+                        $aprobada = ($sh['estado'] ?? '') === 'aprobada';
+                    ?>
+                        <tr>
+                            <td data-label="Módulo / Materia">
+                                <strong><?= s($sh['materia_nombre']) ?></strong>
+                                <small class="nota d-block"><?= s($sh['gestion']) ?> · Mód. <?= (int) $sh['modulo_numero'] ?></small>
+                            </td>
+                            <td data-label="Docente"><?= s($sh['docente_nombre']) ?></td>
+                            <td data-label="Estudiante">
+                                <?= s($sh['estudiante_nombre']) ?>
+                                <small class="nota">(<?= s($sh['estudiante_codigo'] ?? '') ?>)</small>
+                            </td>
+                            <td data-label="Propuesta">
+                                <strong><?= (int) $sh['valor_nuevo'] ?></strong>
+                                <small class="nota d-block"><?= (int) $sh['parcial_1_nuevo'] ?> / <?= (int) $sh['parcial_2_nuevo'] ?> / <?= (int) $sh['examen_final_nuevo'] ?></small>
+                            </td>
+                            <td data-label="Motivo"><?= s($sh['motivo']) ?></td>
+                            <td data-label="Estado">
+                                <span class="est <?= $aprobada ? 'est-aprobada' : 'est-devuelta' ?>">
+                                    <?= $aprobada ? 'Aprobada' : 'Rechazada' ?>
+                                </span>
+                            </td>
+                            <td data-label="Respuesta Coordinación">
+                                <?= s($sh['respuesta_admin'] ?? '—') ?>
+                                <?php if (!empty($sh['resuelta_por_nombre']) || !empty($sh['resuelta_en'])): ?>
+                                    <small class="nota d-block">
+                                        <?= s($sh['resuelta_por_nombre'] ?? '') ?>
+                                        <?= !empty($sh['resuelta_en']) ? ' · ' . s($sh['resuelta_en']) : '' ?>
+                                    </small>
+                                <?php endif; ?>
+                            </td>
+                        </tr>
+                    <?php endforeach; ?>
+                </tbody>
+            </table>
+        </div>
+    <?php endif; ?>
 </div>
 
 <dialog id="dlg-observar" class="modal-dialogo">
@@ -209,6 +356,56 @@
         <div class="modal-pie">
             <button type="button" class="btn-sec" data-act="cerrar">Cancelar</button>
             <button type="submit" class="btn-prim">Confirmar rectificación</button>
+        </div>
+    </form>
+</dialog>
+
+<dialog id="dlg-aprobar-solicitud" class="modal-dialogo">
+    <form id="form-aprobar-solicitud" class="formulario">
+        <div class="modal-cab">
+            <h4>Aprobar solicitud de rectificación</h4>
+            <button type="button" class="btn-link" data-act="cerrar">Cerrar</button>
+        </div>
+        <input type="hidden" id="apr-solicitud-id" name="solicitud_id">
+        <p class="nota">
+            <strong id="apr-estudiante"></strong> · <span id="apr-materia"></span><br>
+            Docente: <strong id="apr-docente"></strong>
+        </p>
+        <div class="aviso-estado aviso-publicada">
+            Cambio solicitado: <strong id="apr-actual"></strong> (<span id="apr-actual-desglose"></span>) →
+            <strong id="apr-nuevo"></strong> (<span id="apr-propuesta-desglose"></span>)
+        </div>
+        <p class="nota">Motivo del docente: <em id="apr-motivo"></em></p>
+        <div class="campo">
+            <label for="apr-respuesta">Observación de Coordinación (opcional)</label>
+            <textarea id="apr-respuesta" name="respuesta" rows="2" maxlength="500" placeholder="Ej. Respaldo verificado en acta física."></textarea>
+        </div>
+        <div class="modal-pie">
+            <button type="button" class="btn-sec" data-act="cerrar">Cancelar</button>
+            <button type="submit" class="btn-prim">Aprobar y rectificar nota</button>
+        </div>
+    </form>
+</dialog>
+
+<dialog id="dlg-rechazar-solicitud" class="modal-dialogo">
+    <form id="form-rechazar-solicitud" class="formulario">
+        <div class="modal-cab">
+            <h4>Rechazar solicitud de rectificación</h4>
+            <button type="button" class="btn-link" data-act="cerrar">Cerrar</button>
+        </div>
+        <input type="hidden" id="rech-solicitud-id" name="solicitud_id">
+        <p class="nota">
+            <strong id="rech-estudiante"></strong> · <span id="rech-materia"></span><br>
+            Docente: <strong id="rech-docente"></strong> · Cambio propuesto: <strong id="rech-actual"></strong> → <strong id="rech-nuevo"></strong>
+        </p>
+        <p class="nota">Motivo del docente: <em id="rech-motivo"></em></p>
+        <div class="campo">
+            <label for="rech-respuesta">Motivo del rechazo (obligatorio)</label>
+            <textarea id="rech-respuesta" name="respuesta" rows="3" maxlength="500" required placeholder="Indica al docente por qué se rechaza la rectificación..."></textarea>
+        </div>
+        <div class="modal-pie">
+            <button type="button" class="btn-sec" data-act="cerrar">Cancelar</button>
+            <button type="submit" class="btn-prim">Confirmar rechazo</button>
         </div>
     </form>
 </dialog>

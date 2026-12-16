@@ -2,6 +2,7 @@
 <?php
 $edicion = $edicion ?? \Model\Oferta::estadoEdicionDocente($oferta['entregada_en'] ?? null);
 $solicitudesPendientes = $solicitudesPendientes ?? [];
+$solicitudesOferta = $solicitudesOferta ?? [];
 $puedeEditar = (bool) ($edicion['puede_editar'] ?? true);
 $entregada = (bool) ($edicion['entregada'] ?? false);
 ?>
@@ -228,6 +229,69 @@ $entregada = (bool) ($edicion['entregada'] ?? false);
                 </div>
             <?php endif; ?>
         </form>
+    <?php endif; ?>
+
+    <?php if (!empty($solicitudesOferta)): ?>
+        <h3 class="subtitulo">Solicitudes de rectificación enviadas a Coordinación</h3>
+        <div class="tabla-responsive">
+            <table class="tabla-datos">
+                <thead>
+                    <tr>
+                        <th>Estudiante</th>
+                        <th>Propuesta (1P / 2P / EF)</th>
+                        <th>Motivo</th>
+                        <th>Estado</th>
+                        <th>Respuesta de Coordinación</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <?php foreach ($solicitudesOferta as $sol):
+                        $estSol = $sol['estado'] ?? 'pendiente';
+                        $claseSol = match ($estSol) {
+                            'aprobada' => 'est-aprobada',
+                            'rechazada' => 'est-devuelta',
+                            default => 'est-pendiente',
+                        };
+                        $textoSol = match ($estSol) {
+                            'aprobada' => 'Aprobada',
+                            'rechazada' => 'Rechazada',
+                            default => 'Pendiente',
+                        };
+                    ?>
+                        <tr>
+                            <td data-label="Estudiante">
+                                <?= s($sol['estudiante_nombre']) ?>
+                                <small class="nota">(<?= s($sol['estudiante_codigo'] ?? '') ?>)</small>
+                            </td>
+                            <td data-label="Propuesta">
+                                <strong><?= (int) $sol['valor_nuevo'] ?></strong>
+                                <small class="nota d-block"><?= (int) $sol['parcial_1_nuevo'] ?> / <?= (int) $sol['parcial_2_nuevo'] ?> / <?= (int) $sol['examen_final_nuevo'] ?></small>
+                            </td>
+                            <td data-label="Motivo">
+                                <?= s($sol['motivo']) ?>
+                                <small class="nota d-block"><?= s($sol['creada_en']) ?></small>
+                            </td>
+                            <td data-label="Estado">
+                                <span class="est <?= $claseSol ?>"><?= $textoSol ?></span>
+                            </td>
+                            <td data-label="Respuesta de Coordinación">
+                                <?php if ($estSol === 'pendiente'): ?>
+                                    <span class="nota">En revisión por Coordinación</span>
+                                <?php else: ?>
+                                    <?= s($sol['respuesta_admin'] ?? '—') ?>
+                                    <?php if (!empty($sol['resuelta_por_nombre']) || !empty($sol['resuelta_en'])): ?>
+                                        <small class="nota d-block">
+                                            <?= s($sol['resuelta_por_nombre'] ?? '') ?>
+                                            <?= !empty($sol['resuelta_en']) ? ' · ' . s($sol['resuelta_en']) : '' ?>
+                                        </small>
+                                    <?php endif; ?>
+                                <?php endif; ?>
+                            </td>
+                        </tr>
+                    <?php endforeach; ?>
+                </tbody>
+            </table>
+        </div>
     <?php endif; ?>
 </div>
 

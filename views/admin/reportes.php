@@ -50,7 +50,7 @@
                         <label for="r-accion">Acción</label>
                         <select id="r-accion" name="accion">
                             <option value="">Todas</option>
-                            <?php foreach (['cargar', 'enviar', 'observar', 'validar_publicar', 'rectificar'] as $acc): ?>
+                            <?php foreach (['cargar', 'enviar', 'observar', 'validar_publicar', 'editar_en_plazo', 'solicitar_cambio', 'rectificar', 'rechazar_cambio'] as $acc): ?>
                                 <option value="<?= s($acc) ?>" <?= $accion === $acc ? 'selected' : '' ?>><?= s($acc) ?></option>
                             <?php endforeach; ?>
                         </select>

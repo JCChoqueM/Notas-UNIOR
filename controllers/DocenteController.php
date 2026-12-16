@@ -43,6 +43,7 @@ class DocenteController
         $inscritos = Inscripcion::deOferta($ofertaId);
         $edicion = Oferta::estadoEdicionDocente($oferta['entregada_en'] ?? null);
         $solicitudesPendientes = SolicitudRectificacion::pendientesPorOferta($ofertaId);
+        $solicitudesOferta = SolicitudRectificacion::porOferta($ofertaId);
 
         $router->render('docente/oferta', [
             'titulo' => $oferta['materia_nombre'],
@@ -50,6 +51,7 @@ class DocenteController
             'inscritos' => $inscritos,
             'edicion' => $edicion,
             'solicitudesPendientes' => $solicitudesPendientes,
+            'solicitudesOferta' => $solicitudesOferta,
         ]);
     }
 

@@ -794,4 +794,121 @@ final class NotasUniorTest extends TestCase
         $this->assertArrayHasKey('docente', $rolesVistos);
         $this->assertArrayHasKey('estudiante', $rolesVistos);
     }
+
+    public function test_extra_flujo_completo_solicitud_rectificacion_docente_y_aprobacion(): void
+    {
+        $db = ActiveRecord::db();
+        // Buscar una nota publicada cuya oferta tenga entregada_en > 7 días y sin solicitud pendiente
+        $row = $db->query(
+            "SELECT n.id AS nota_id, n.parcial_1, n.parcial_2, n.examen_final, n.valor, n.valor_original,
+                    o.id AS oferta_id, doc.email AS doc_email, est.nombre AS est_nombre
+             FROM notas n
+             JOIN inscripciones i ON i.id = n.inscripcion_id
+             JOIN ofertas o ON o.id = i.oferta_id
+             JOIN usuarios doc ON doc.id = o.docente_id
+             JOIN usuarios est ON est.id = i.estudiante_id
+             LEFT JOIN solicitudes_rectificacion s ON s.nota_id = n.id AND s.estado = 'pendiente'
+             WHERE n.estado = 'publicada'
+               AND o.entregada_en IS NOT NULL
+               AND o.entregada_en < DATE_SUB(NOW(), INTERVAL 8 DAY)
+               AND s.id IS NULL
+             LIMIT 1"
+        )->fetch_assoc();
+        $this->assertNotNull($row, 'Debe existir una nota publicada con plazo vencido para solicitar rectificación');
+
+        $notaId = (int) $row['nota_id'];
+        $p1 = (int) $row['parcial_1'];
+        $p2 = (int) $row['parcial_2'];
+        $efOriginal = (int) $row['examen_final'];
+        $efPropuesto = $efOriginal <= 85 ? $efOriginal + 10 : $efOriginal - 10;
+        $valorAnterior = (int) $row['valor'];
+        $valorEsperado = Nota::calcularFinal($p1, $p2, $efPropuesto);
+        $originalEsperado = $row['valor_original'] !== null ? (int) $row['valor_original'] : $valorAnterior;
+
+        // 1. Docente solicita rectificación
+        [$jarDoc] = $this->loginHttp($row['doc_email'], SeederUNIOR::PASSWORD_DEMO);
+        $csrfDoc = $this->obtenerCsrfDePanel($jarDoc, '/docente/oferta?id=' . $row['oferta_id']);
+        $rSol1 = $this->http('POST', '/api/docente/solicitar-rectificacion', [
+            'csrf' => $csrfDoc,
+            'nota_id' => $notaId,
+            'parcial_1' => $p1,
+            'parcial_2' => $p2,
+            'examen_final' => $efPropuesto,
+            'motivo' => 'Primera solicitud de prueba para rechazar',
+        ], $jarDoc);
+        $this->assertSame(200, $rSol1['status']);
+        $solId1 = (int) (json_decode($rSol1['body'], true)['solicitud_id'] ?? 0);
+        $this->assertGreaterThan(0, $solId1);
+
+        // Docente no puede aprobar ni rechazar solicitudes
+        $forbDoc = $this->http('POST', '/api/admin/solicitud/aprobar', [
+            'csrf' => $csrfDoc,
+            'solicitud_id' => $solId1,
+        ], $jarDoc);
+        $this->assertSame(403, $forbDoc['status']);
+
+        // 2. Administrativo ve la solicitud en /admin y /admin/validacion con acciones de aprobar/rechazar
+        [$jarAdmin] = $this->loginHttp('admin@demo.test', SeederUNIOR::PASSWORD_DEMO);
+        $panelAdmin = $this->http('GET', '/admin', [], $jarAdmin);
+        $this->assertSame(200, $panelAdmin['status']);
+        $this->assertStringContainsString('solicitud(es) de rectificación pendiente(s)', $panelAdmin['body']);
+
+        $validacionHtml = $this->http('GET', '/admin/validacion', [], $jarAdmin);
+        $this->assertSame(200, $validacionHtml['status']);
+        $this->assertStringContainsString('js-aprobar-solicitud', $validacionHtml['body']);
+        $this->assertStringContainsString('js-rechazar-solicitud', $validacionHtml['body']);
+        $this->assertStringContainsString('Primera solicitud de prueba para rechazar', $validacionHtml['body']);
+        $csrfAdmin = $this->extraerCsrf($validacionHtml['body']);
+
+        // Rechazar sin motivo falla con 400
+        $rechSinMotivo = $this->http('POST', '/api/admin/solicitud/rechazar', [
+            'csrf' => $csrfAdmin,
+            'solicitud_id' => $solId1,
+            'respuesta' => '',
+        ], $jarAdmin);
+        $this->assertSame(400, $rechSinMotivo['status']);
+
+        // Rechazar con motivo mantiene la nota original
+        $rechOk = $this->http('POST', '/api/admin/solicitud/rechazar', [
+            'csrf' => $csrfAdmin,
+            'solicitud_id' => $solId1,
+            'respuesta' => 'Falta adjuntar respaldo físico en secretaría.',
+        ], $jarAdmin);
+        $this->assertSame(200, $rechOk['status']);
+        $this->assertSame($valorAnterior, (int) Nota::find($notaId)->valor);
+
+        // El docente ve el estado Rechazada y la respuesta en su vista
+        $ofertaHtmlRech = $this->http('GET', '/docente/oferta?id=' . $row['oferta_id'], [], $jarDoc);
+        $this->assertSame(200, $ofertaHtmlRech['status']);
+        $this->assertStringContainsString('Falta adjuntar respaldo físico en secretaría.', $ofertaHtmlRech['body']);
+
+        // 3. Docente envía nueva solicitud y Coordinación la aprueba
+        $rSol2 = $this->http('POST', '/api/docente/solicitar-rectificacion', [
+            'csrf' => $csrfDoc,
+            'nota_id' => $notaId,
+            'parcial_1' => $p1,
+            'parcial_2' => $p2,
+            'examen_final' => $efPropuesto,
+            'motivo' => 'Respaldo físico entregado en Coordinación',
+        ], $jarDoc);
+        $this->assertSame(200, $rSol2['status']);
+        $solId2 = (int) (json_decode($rSol2['body'], true)['solicitud_id'] ?? 0);
+        $this->assertGreaterThan(0, $solId2);
+
+        $aprOk = $this->http('POST', '/api/admin/solicitud/aprobar', [
+            'csrf' => $csrfAdmin,
+            'solicitud_id' => $solId2,
+            'respuesta' => 'Acta verificada y aprobada.',
+        ], $jarAdmin);
+        $this->assertSame(200, $aprOk['status']);
+
+        $notaFinal = Nota::find($notaId);
+        $this->assertSame($valorEsperado, (int) $notaFinal->valor);
+        $this->assertSame($efPropuesto, (int) $notaFinal->examen_final);
+        $this->assertSame($originalEsperado, (int) $notaFinal->valor_original);
+
+        $hist = AuditoriaNota::porNota($notaId);
+        $this->assertSame('rectificar', $hist[0]['accion']);
+        $this->assertStringContainsString('Acta verificada y aprobada.', (string) $hist[0]['motivo']);
+    }
 }

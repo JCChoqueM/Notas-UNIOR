@@ -219,6 +219,31 @@ class SolicitudRectificacion extends ActiveRecord
         return $mapa;
     }
 
+    /** Lista todas las solicitudes (pendientes y resueltas) de una oferta para seguimiento del docente. */
+    public static function porOferta(int $ofertaId): array
+    {
+        $id = (int) $ofertaId;
+        $sql = "SELECT s.*,
+                       est.nombre AS estudiante_nombre, est.codigo AS estudiante_codigo,
+                       adm.nombre AS resuelta_por_nombre
+                FROM solicitudes_rectificacion s
+                JOIN notas n ON n.id = s.nota_id
+                JOIN inscripciones i ON i.id = n.inscripcion_id
+                JOIN usuarios est ON est.id = i.estudiante_id
+                LEFT JOIN usuarios adm ON adm.id = s.resuelta_por
+                WHERE i.oferta_id = {$id}
+                ORDER BY s.creada_en DESC, s.id DESC";
+        $res = self::$db->query($sql);
+        $lista = [];
+        if ($res) {
+            while ($f = $res->fetch_assoc()) {
+                $lista[] = $f;
+            }
+            $res->free();
+        }
+        return $lista;
+    }
+
     /** Coordinación aprueba la solicitud del docente y ejecuta la rectificación con trazabilidad. */
     public static function aprobar(int $solicitudId, int $adminId, string $respuesta = ''): array
     {

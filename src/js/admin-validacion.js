@@ -7,8 +7,23 @@ const dlgObservar = document.querySelector('#dlg-observar');
 const formObservar = document.querySelector('#form-observar');
 const dlgRectificar = document.querySelector('#dlg-rectificar');
 const formRectificar = document.querySelector('#form-rectificar');
+const dlgAprobarSol = document.querySelector('#dlg-aprobar-solicitud');
+const formAprobarSol = document.querySelector('#form-aprobar-solicitud');
+const dlgRechazarSol = document.querySelector('#dlg-rechazar-solicitud');
+const formRechazarSol = document.querySelector('#form-rechazar-solicitud');
 const dlgAuditoria = document.querySelector('#dlg-auditoria');
 const listaAuditoria = document.querySelector('#lista-auditoria');
+
+const ACCIONES_AUDITORIA = {
+  cargar: 'Cargó borrador',
+  enviar: 'Envió a validación',
+  observar: 'Observó',
+  validar_publicar: 'Publicó',
+  editar_en_plazo: 'Editó en plazo',
+  solicitar_cambio: 'Solicitó rectificación',
+  rectificar: 'Rectificó',
+  rechazar_cambio: 'Rechazó solicitud',
+};
 
 document.addEventListener('click', async (e) => {
   const btnValidarOferta = e.target.closest('.js-validar-oferta');
@@ -56,6 +71,36 @@ document.addEventListener('click', async (e) => {
     return;
   }
 
+  const btnAprobarSol = e.target.closest('.js-aprobar-solicitud');
+  if (btnAprobarSol && dlgAprobarSol && formAprobarSol) {
+    formAprobarSol.reset();
+    document.querySelector('#apr-solicitud-id').value = btnAprobarSol.dataset.id || '';
+    document.querySelector('#apr-estudiante').textContent = btnAprobarSol.dataset.estudiante || '';
+    document.querySelector('#apr-materia').textContent = btnAprobarSol.dataset.materia || '';
+    document.querySelector('#apr-docente').textContent = btnAprobarSol.dataset.docente || '';
+    document.querySelector('#apr-actual').textContent = btnAprobarSol.dataset.actual || '—';
+    document.querySelector('#apr-actual-desglose').textContent = btnAprobarSol.dataset.actualDesglose || '';
+    document.querySelector('#apr-nuevo').textContent = btnAprobarSol.dataset.nuevo || '—';
+    document.querySelector('#apr-propuesta-desglose').textContent = btnAprobarSol.dataset.propuestaDesglose || '';
+    document.querySelector('#apr-motivo').textContent = btnAprobarSol.dataset.motivo || '';
+    dlgAprobarSol.showModal();
+    return;
+  }
+
+  const btnRechazarSol = e.target.closest('.js-rechazar-solicitud');
+  if (btnRechazarSol && dlgRechazarSol && formRechazarSol) {
+    formRechazarSol.reset();
+    document.querySelector('#rech-solicitud-id').value = btnRechazarSol.dataset.id || '';
+    document.querySelector('#rech-estudiante').textContent = btnRechazarSol.dataset.estudiante || '';
+    document.querySelector('#rech-materia').textContent = btnRechazarSol.dataset.materia || '';
+    document.querySelector('#rech-docente').textContent = btnRechazarSol.dataset.docente || '';
+    document.querySelector('#rech-actual').textContent = btnRechazarSol.dataset.actual || '—';
+    document.querySelector('#rech-nuevo').textContent = btnRechazarSol.dataset.nuevo || '—';
+    document.querySelector('#rech-motivo').textContent = btnRechazarSol.dataset.motivo || '';
+    dlgRechazarSol.showModal();
+    return;
+  }
+
   const btnHist = e.target.closest('.js-historial-nota');
   if (btnHist) {
     listaAuditoria.innerHTML = '<li class="hist-cargando">Cargando auditoría...</li>';
@@ -65,7 +110,7 @@ document.addEventListener('click', async (e) => {
       ? historial.map((h) => `
           <li>
             <span class="hist-linea">
-              <strong>${esc(h.usuario_nombre)}</strong> (${esc(h.accion)})
+              <strong>${esc(h.usuario_nombre)}</strong> (${esc(ACCIONES_AUDITORIA[h.accion] || h.accion)})
               ${h.valor_anterior !== null ? `${esc(h.valor_anterior)} → ` : ''}<strong>${esc(h.valor_nuevo)}</strong>
               ${h.motivo ? `<br><small>Motivo: ${esc(h.motivo)}</small>` : ''}
             </span>
@@ -100,10 +145,39 @@ formRectificar?.addEventListener('input', () => {
 
 formRectificar?.addEventListener('submit', async (e) => {
   e.preventDefault();
+  const btn = formRectificar.querySelector('[type="submit"]');
+  if (btn) btn.disabled = true;
   const res = await post('/api/admin/nota/rectificar', new FormData(formRectificar));
+  if (btn) btn.disabled = false;
   toast(res.mensaje, !res.ok);
   if (res.ok) {
     dlgRectificar.close();
+    setTimeout(() => location.reload(), 500);
+  }
+});
+
+formAprobarSol?.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const btn = formAprobarSol.querySelector('[type="submit"]');
+  if (btn) btn.disabled = true;
+  const res = await post('/api/admin/solicitud/aprobar', new FormData(formAprobarSol));
+  if (btn) btn.disabled = false;
+  toast(res.mensaje, !res.ok);
+  if (res.ok) {
+    dlgAprobarSol.close();
+    setTimeout(() => location.reload(), 500);
+  }
+});
+
+formRechazarSol?.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const btn = formRechazarSol.querySelector('[type="submit"]');
+  if (btn) btn.disabled = true;
+  const res = await post('/api/admin/solicitud/rechazar', new FormData(formRechazarSol));
+  if (btn) btn.disabled = false;
+  toast(res.mensaje, !res.ok);
+  if (res.ok) {
+    dlgRechazarSol.close();
     setTimeout(() => location.reload(), 500);
   }
 });

@@ -22,6 +22,10 @@
             <strong class="texto-exito"><?= (int) $stats['publicadas'] ?></strong>
         </div>
         <div class="kpi-card">
+            <span>Solicitudes pendientes</span>
+            <strong class="<?= ($stats['solicitudes_pendientes'] ?? 0) > 0 ? 'texto-aviso' : '' ?>"><?= (int) ($stats['solicitudes_pendientes'] ?? 0) ?></strong>
+        </div>
+        <div class="kpi-card">
             <span>Rectificaciones</span>
             <strong><?= (int) $stats['rectificadas'] ?></strong>
         </div>
@@ -36,6 +40,14 @@
             Reiniciar BD a datos por defecto
         </button>
     </div>
+
+    <?php if (!empty($solicitudesPendientes)): ?>
+        <div class="aviso-estado aviso-borrador">
+            <strong><?= count($solicitudesPendientes) ?> solicitud(es) de rectificación pendiente(s):</strong>
+            hay docentes esperando aprobación de Coordinación.
+            <a href="/admin/validacion" class="enlace">Revisar y aprobar ahora →</a>
+        </div>
+    <?php endif; ?>
 
     <h3 class="subtitulo">Últimas calificaciones publicadas</h3>
     <?php if (empty($ultimasPublicadas)): ?>
