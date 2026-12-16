@@ -86,13 +86,13 @@ if ($rol === 'administrativo') {
                 <span>Reportes</span>
             </a>
         <?php elseif ($rol === 'docente'): ?>
-            <a class="<?= ($titulo === 'Mis Materias') ? 'activo' : '' ?>" href="/docente">
+            <a class="<?= ($titulo === 'Mis Materias') ? 'activo' : '' ?>" href="/docente"<?= ($titulo === 'Mis Materias') ? ' aria-current="page"' : '' ?>>
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
                 <span>Mis Materias</span>
             </a>
             <?php if (!empty($materiasNav)):
-                $ofertaActivaId = (int) ($oferta['id'] ?? ($_GET['id'] ?? 0));
-                $abiertoDoc = !empty($oferta);
+                $ofertaActivaId = !empty($oferta) ? (int) ($oferta['id'] ?? 0) : 0;
+                $abiertoDoc = ($titulo === 'Mis Materias' || !empty($oferta));
                 $totalPubDoc = 0;
                 $totalInsDoc = 0;
                 foreach ($materiasNav as $mTmp) {
@@ -102,7 +102,7 @@ if ($rol === 'administrativo') {
             ?>
                 <div class="sidebar-grupo <?= $abiertoDoc ? 'abierto' : '' ?><?= $ofertaActivaId > 0 ? ' con-activo' : '' ?>">
                     <button type="button" class="sidebar-grupo-btn" data-toggle-sublista aria-expanded="<?= $abiertoDoc ? 'true' : 'false' ?>">
-                        <span>Desplegar materias</span>
+                        <span>Materias asignadas</span>
                         <span class="insignia-num" title="Notas publicadas / total inscritos"><?= $totalPubDoc ?>/<?= $totalInsDoc ?></span>
                         <svg class="chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
                     </button>
@@ -126,7 +126,7 @@ if ($rol === 'administrativo') {
                                 $pillClaseDoc = 'pill-pend';
                             }
                         ?>
-                            <a href="/docente/oferta?id=<?= $oid ?>" class="<?= $ofertaActivaId === $oid ? 'activo' : '' ?>">
+                            <a href="/docente/oferta?id=<?= $oid ?>" class="<?= $ofertaActivaId === $oid ? 'activo' : '' ?>"<?= $ofertaActivaId === $oid ? ' aria-current="page"' : '' ?>>
                                 <i class="sub-dot" data-color="<?= s($mNav['materia_color'] ?? '#ee8c00') ?>" aria-hidden="true"></i>
                                 <span class="sub-texto">
                                     <strong><?= s($mNav['materia_nombre']) ?></strong>
