@@ -7,11 +7,11 @@
                 </div>
                 <span class="auth-carrera-badge">Facultad · <?= s(APP_CARRERA) ?></span>
                 <h1 class="auth-titulo">Sistema Académico de Calificaciones</h1>
-                <p class="auth-subtitulo">Plataforma institucional para el registro, validación y consulta oficial de calificaciones modulares.</p>
+                <p class="auth-subtitulo">Plataforma institucional para el registro, publicación directa, rectificación y consulta oficial de calificaciones modulares.</p>
 
                 <ul class="auth-pilares" aria-label="Módulos del sistema">
-                    <li><strong>Docentes</strong><span>Carga y envío de actas</span></li>
-                    <li><strong>Dirección</strong><span>Validación y publicación</span></li>
+                    <li><strong>Docentes</strong><span>Carga y publicación directa</span></li>
+                    <li><strong>Dirección</strong><span>Rectificación y auditoría</span></li>
                     <li><strong>Estudiantes</strong><span>Historial y boletas</span></li>
                 </ul>
 

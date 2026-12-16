@@ -19,7 +19,7 @@ class AuditoriaNota extends ActiveRecord
     public $usuario_id = 0;
     public $accion = 'cargar';
     public $valor_anterior = null;
-    public $valor_nuevo = 0;
+    public $valor_nuevo = null;
     public $motivo = null;
     public $created_at = null;
 
@@ -30,7 +30,7 @@ class AuditoriaNota extends ActiveRecord
         $this->usuario_id = isset($args['usuario_id']) ? (int) $args['usuario_id'] : 0;
         $this->accion = $args['accion'] ?? 'cargar';
         $this->valor_anterior = isset($args['valor_anterior']) && $args['valor_anterior'] !== '' ? (int) $args['valor_anterior'] : null;
-        $this->valor_nuevo = isset($args['valor_nuevo']) ? (int) $args['valor_nuevo'] : 0;
+        $this->valor_nuevo = isset($args['valor_nuevo']) && $args['valor_nuevo'] !== '' ? (int) $args['valor_nuevo'] : null;
         $this->motivo = isset($args['motivo']) && trim((string) $args['motivo']) !== '' ? trim((string) $args['motivo']) : null;
         $this->created_at = $args['created_at'] ?? date('Y-m-d H:i:s');
     }
@@ -40,7 +40,7 @@ class AuditoriaNota extends ActiveRecord
         int $usuarioId,
         string $accion,
         ?int $valorAnterior,
-        int $valorNuevo,
+        ?int $valorNuevo,
         ?string $motivo = null
     ): bool {
         $aud = new self([

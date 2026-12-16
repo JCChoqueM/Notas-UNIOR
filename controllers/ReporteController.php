@@ -104,7 +104,7 @@ class ReporteController
             $escribir(['Código', 'Estudiante', 'Correo', '1.er Parcial (35%)', '2.do Parcial (35%)', 'Examen Final (30%)', 'Nota Final', 'Estado', 'Resultado', 'Publicada en']);
             foreach ($filas as $f) {
                 $val = $f['valor'] !== null ? (int) $f['valor'] : null;
-                $res = $val === null ? 'Sin nota' : ($val >= NOTA_APROBACION ? 'Aprobado' : 'Reprobado');
+                $res = \Model\Nota::etiquetaResultado($val, $f['observacion'] ?? null, 'Sin nota');
                 $escribir([
                     $f['estudiante_codigo'] ?? '',
                     $f['estudiante_nombre'],
@@ -122,7 +122,7 @@ class ReporteController
             $escribir(['Gestión', 'Módulo', 'Semestre', 'Materia', 'Docente', '1.er Parcial (35%)', '2.do Parcial (35%)', 'Examen Final (30%)', 'Nota Final', 'Estado', 'Resultado', 'Publicada en']);
             foreach ($filas as $f) {
                 $val = $f['valor'] !== null ? (int) $f['valor'] : null;
-                $res = $val === null ? 'Sin nota' : ($val >= NOTA_APROBACION ? 'Aprobado' : 'Reprobado');
+                $res = \Model\Nota::etiquetaResultado($val, $f['observacion'] ?? null, 'Sin nota');
                 $escribir([
                     $f['gestion'],
                     'Módulo ' . $f['modulo_numero'],

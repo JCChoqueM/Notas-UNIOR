@@ -86,6 +86,7 @@ CREATE TABLE `ofertas` (
   `hora_fin` time NOT NULL,
   `aula` varchar(60) COLLATE utf8mb4_unicode_ci NOT NULL,
   `fecha_cierre` date NOT NULL,
+  `entregada_en` datetime DEFAULT NULL,
   PRIMARY KEY (`id`),
   KEY `idx_oferta_modulo` (`modulo_id`),
   KEY `idx_oferta_docente` (`docente_id`),
@@ -111,11 +112,11 @@ CREATE TABLE `inscripciones` (
 CREATE TABLE `notas` (
   `id` int unsigned NOT NULL AUTO_INCREMENT,
   `inscripcion_id` int unsigned NOT NULL,
-  `parcial_1` tinyint unsigned NOT NULL DEFAULT '0',
-  `parcial_2` tinyint unsigned NOT NULL DEFAULT '0',
-  `examen_final` tinyint unsigned NOT NULL DEFAULT '0',
-  `valor` tinyint unsigned NOT NULL,
-  `valor_original` tinyint unsigned DEFAULT NULL COMMENT 'Primera nota validada y publicada; no se sobreescribe en rectificaciones',
+  `parcial_1` tinyint unsigned DEFAULT NULL,
+  `parcial_2` tinyint unsigned DEFAULT NULL,
+  `examen_final` tinyint unsigned DEFAULT NULL,
+  `valor` tinyint unsigned DEFAULT NULL,
+  `valor_original` tinyint unsigned DEFAULT NULL COMMENT 'Primera nota entregada y publicada; no se sobreescribe en rectificaciones',
   `estado` enum('borrador','enviada','observada','publicada') COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'borrador',
   `observacion` varchar(500) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   `cargada_por` int unsigned DEFAULT NULL,
@@ -132,19 +133,19 @@ CREATE TABLE `notas` (
   CONSTRAINT `fk_nota_inscripcion` FOREIGN KEY (`inscripcion_id`) REFERENCES `inscripciones` (`id`) ON DELETE CASCADE,
   CONSTRAINT `fk_nota_cargada_por` FOREIGN KEY (`cargada_por`) REFERENCES `usuarios` (`id`) ON DELETE SET NULL,
   CONSTRAINT `fk_nota_validada_por` FOREIGN KEY (`validada_por`) REFERENCES `usuarios` (`id`) ON DELETE SET NULL,
-  CONSTRAINT `chk_nota_p1` CHECK (`parcial_1` BETWEEN 0 AND 100),
-  CONSTRAINT `chk_nota_p2` CHECK (`parcial_2` BETWEEN 0 AND 100),
-  CONSTRAINT `chk_nota_ef` CHECK (`examen_final` BETWEEN 0 AND 100),
-  CONSTRAINT `chk_nota_rango` CHECK (`valor` BETWEEN 0 AND 100)
+  CONSTRAINT `chk_nota_p1` CHECK (`parcial_1` IS NULL OR `parcial_1` BETWEEN 0 AND 100),
+  CONSTRAINT `chk_nota_p2` CHECK (`parcial_2` IS NULL OR `parcial_2` BETWEEN 0 AND 100),
+  CONSTRAINT `chk_nota_ef` CHECK (`examen_final` IS NULL OR `examen_final` BETWEEN 0 AND 100),
+  CONSTRAINT `chk_nota_rango` CHECK (`valor` IS NULL OR `valor` BETWEEN 0 AND 100)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE `auditoria_notas` (
   `id` int unsigned NOT NULL AUTO_INCREMENT,
   `nota_id` int unsigned NOT NULL,
   `usuario_id` int unsigned NOT NULL,
-  `accion` enum('cargar','enviar','observar','validar_publicar','rectificar') COLLATE utf8mb4_unicode_ci NOT NULL,
+  `accion` enum('cargar','enviar','observar','validar_publicar','editar_en_plazo','solicitar_cambio','rectificar','rechazar_cambio') COLLATE utf8mb4_unicode_ci NOT NULL,
   `valor_anterior` tinyint unsigned DEFAULT NULL,
-  `valor_nuevo` tinyint unsigned NOT NULL,
+  `valor_nuevo` tinyint unsigned DEFAULT NULL,
   `motivo` varchar(500) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   `created_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (`id`),
@@ -153,4 +154,31 @@ CREATE TABLE `auditoria_notas` (
   KEY `idx_auditoria_fecha` (`created_at`),
   CONSTRAINT `fk_auditoria_nota` FOREIGN KEY (`nota_id`) REFERENCES `notas` (`id`) ON DELETE CASCADE,
   CONSTRAINT `fk_auditoria_usuario` FOREIGN KEY (`usuario_id`) REFERENCES `usuarios` (`id`) ON DELETE RESTRICT
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE `solicitudes_rectificacion` (
+  `id` int unsigned NOT NULL AUTO_INCREMENT,
+  `nota_id` int unsigned NOT NULL,
+  `docente_id` int unsigned NOT NULL,
+  `parcial_1_nuevo` tinyint unsigned NOT NULL,
+  `parcial_2_nuevo` tinyint unsigned NOT NULL,
+  `examen_final_nuevo` tinyint unsigned NOT NULL,
+  `valor_nuevo` tinyint unsigned NOT NULL,
+  `motivo` varchar(500) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `estado` enum('pendiente','aprobada','rechazada') COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'pendiente',
+  `resuelta_por` int unsigned DEFAULT NULL,
+  `respuesta_admin` varchar(500) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `creada_en` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `resuelta_en` datetime DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  KEY `idx_sol_nota` (`nota_id`),
+  KEY `idx_sol_docente` (`docente_id`),
+  KEY `idx_sol_estado` (`estado`),
+  CONSTRAINT `fk_sol_nota` FOREIGN KEY (`nota_id`) REFERENCES `notas` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `fk_sol_docente` FOREIGN KEY (`docente_id`) REFERENCES `usuarios` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `fk_sol_admin` FOREIGN KEY (`resuelta_por`) REFERENCES `usuarios` (`id`) ON DELETE SET NULL,
+  CONSTRAINT `chk_sol_p1` CHECK (`parcial_1_nuevo` BETWEEN 0 AND 100),
+  CONSTRAINT `chk_sol_p2` CHECK (`parcial_2_nuevo` BETWEEN 0 AND 100),
+  CONSTRAINT `chk_sol_ef` CHECK (`examen_final_nuevo` BETWEEN 0 AND 100),
+  CONSTRAINT `chk_sol_valor` CHECK (`valor_nuevo` BETWEEN 0 AND 100)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

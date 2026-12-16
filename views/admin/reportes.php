@@ -107,7 +107,7 @@
                                 <td data-label="EF (30%)"><?= $f['examen_final'] !== null ? (int) $f['examen_final'] : '—' ?></td>
                                 <td data-label="Final"><strong><?= $val !== null ? $val : '—' ?></strong></td>
                                 <td data-label="Estado"><?= s($f['estado'] ?? 'sin_cargar') ?></td>
-                                <td data-label="Resultado"><?= $val === null ? 'Pendiente' : ($val >= NOTA_APROBACION ? 'Aprobado' : 'Reprobado') ?></td>
+                                <td data-label="Resultado"><?= s(\Model\Nota::etiquetaResultado($val, $f['observacion'] ?? null)) ?></td>
                                 <td data-label="Publicada"><?= s($f['publicada_en'] ?? '—') ?></td>
                             </tr>
                         <?php endforeach; ?>
@@ -141,7 +141,7 @@
                                 <td data-label="1P / 2P / EF"><?= $val !== null ? (int) $f['parcial_1'] . ' / ' . (int) $f['parcial_2'] . ' / ' . (int) $f['examen_final'] : '—' ?></td>
                                 <td data-label="Final"><strong><?= $val !== null ? $val : '—' ?></strong></td>
                                 <td data-label="Estado"><?= s($f['estado'] ?? 'sin_cargar') ?></td>
-                                <td data-label="Resultado"><?= $val === null ? 'Pendiente' : ($val >= NOTA_APROBACION ? 'Aprobado' : 'Reprobado') ?></td>
+                                <td data-label="Resultado"><?= s(\Model\Nota::etiquetaResultado($val, $f['observacion'] ?? null)) ?></td>
                             </tr>
                         <?php endforeach; ?>
                     <?php endif; ?>

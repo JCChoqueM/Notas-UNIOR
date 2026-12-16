@@ -29,16 +29,23 @@ class EstudianteController
         $gestiones = Modulo::gestionesDisponibles();
 
         $totalPub = count($publicadas);
+        $finalizadas = 0;
         $aprobadas = 0;
+        $reprobadas = 0;
         $suma = 0;
         foreach ($publicadas as $n) {
-            $v = (int) $n['valor'];
-            $suma += $v;
-            if ($v >= NOTA_APROBACION) {
-                $aprobadas++;
+            if ($n['valor'] !== null) {
+                $v = (int) $n['valor'];
+                $finalizadas++;
+                $suma += $v;
+                if ($v >= NOTA_APROBACION) {
+                    $aprobadas++;
+                } else {
+                    $reprobadas++;
+                }
             }
         }
-        $promedio = $totalPub > 0 ? round($suma / $totalPub, 1) : null;
+        $promedio = $finalizadas > 0 ? round($suma / $finalizadas, 1) : null;
 
         $router->render('estudiante/index', [
             'titulo' => 'Mis Calificaciones',
@@ -51,8 +58,9 @@ class EstudianteController
             'filtroModulo' => $moduloId,
             'resumen' => [
                 'publicadas' => $totalPub,
+                'finalizadas' => $finalizadas,
                 'aprobadas' => $aprobadas,
-                'reprobadas' => $totalPub - $aprobadas,
+                'reprobadas' => $reprobadas,
                 'promedio' => $promedio,
             ],
         ]);

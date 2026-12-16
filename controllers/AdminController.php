@@ -8,6 +8,8 @@ use Model\AuditoriaNota;
 use Model\Modulo;
 use Model\Nota;
 use Model\Oferta;
+use Model\Reporte;
+use Model\SolicitudRectificacion;
 use Model\Usuario;
 use MVC\Router;
 
@@ -37,17 +39,22 @@ class AdminController
             'estudiantes' => $conteo("SELECT COUNT(*) AS n FROM usuarios WHERE rol = 'estudiante' AND activo = 1"),
             'docentes' => $conteo("SELECT COUNT(*) AS n FROM usuarios WHERE rol = 'docente' AND activo = 1"),
             'ofertas' => $conteo("SELECT COUNT(*) AS n FROM ofertas"),
-            'pendientes_validacion' => $conteo("SELECT COUNT(*) AS n FROM notas WHERE estado = 'enviada'"),
-            'observadas' => $conteo("SELECT COUNT(*) AS n FROM notas WHERE estado = 'observada'"),
+            'borrador' => $conteo("SELECT COUNT(*) AS n FROM notas WHERE estado IN ('borrador', 'observada', 'enviada')"),
             'publicadas' => $conteo("SELECT COUNT(*) AS n FROM notas WHERE estado = 'publicada'"),
+            'solicitudes_pendientes' => $conteo("SELECT COUNT(*) AS n FROM solicitudes_rectificacion WHERE estado = 'pendiente'"),
+            'rectificadas' => $conteo("SELECT COUNT(*) AS n FROM auditoria_notas WHERE accion = 'rectificar'"),
         ];
 
-        $pendientes = Nota::bandejaEnviadas();
+        $ultimasPublicadas = array_slice(Nota::publicadasParaRectificar(), 0, 10);
+        $ultimasRectificaciones = array_slice(Reporte::auditoria(null, 'rectificar'), 0, 5);
+        $solicitudesPendientes = SolicitudRectificacion::listar('pendiente');
 
         $router->render('admin/index', [
             'titulo' => 'Panel Administrativo',
             'stats' => $stats,
-            'pendientes' => array_slice($pendientes, 0, 10),
+            'ultimasPublicadas' => $ultimasPublicadas,
+            'ultimasRectificaciones' => $ultimasRectificaciones,
+            'solicitudesPendientes' => $solicitudesPendientes,
         ]);
     }
 
@@ -216,13 +223,24 @@ class AdminController
         }
 
         $publicadas = Nota::publicadasParaRectificar($ofertaId > 0 ? $ofertaId : null, $busqueda);
+        $solicitudesPendientes = SolicitudRectificacion::listar('pendiente', $moduloId > 0 ? $moduloId : null);
+        $solicitudesHistorial = array_slice(
+            array_values(array_filter(
+                SolicitudRectificacion::listar(null, $moduloId > 0 ? $moduloId : null),
+                static fn(array $s): bool => ($s['estado'] ?? '') !== 'pendiente'
+            )),
+            0,
+            15
+        );
         $modulos = Modulo::todosOrdenados();
         $ofertas = Oferta::listarDetalladas();
 
         $router->render('admin/validacion', [
-            'titulo' => 'Validación y Rectificaciones',
+            'titulo' => 'Rectificaciones y Auditoría',
             'gruposEnviadas' => array_values($porOferta),
             'publicadas' => $publicadas,
+            'solicitudesPendientes' => $solicitudesPendientes,
+            'solicitudesHistorial' => $solicitudesHistorial,
             'modulos' => $modulos,
             'ofertas' => $ofertas,
             'filtroModulo' => $moduloId,
@@ -283,6 +301,36 @@ class AdminController
             'valor_anterior' => $res['valor_anterior'] ?? null,
             'valor_nuevo' => $res['valor_nuevo'] ?? null,
             'valor_original' => $res['valor_original'] ?? null,
+        ], $res['codigo']);
+    }
+
+    public static function aprobarSolicitud()
+    {
+        isAdministrativo(true);
+        verificarCsrf(true);
+
+        $solicitudId = (int) self::texto('solicitud_id');
+        $respuesta = self::texto('respuesta');
+        $res = SolicitudRectificacion::aprobar($solicitudId, (int) $_SESSION['id'], $respuesta);
+        responderJson([
+            'tipo' => $res['ok'] ? 'exito' : 'error',
+            'mensaje' => $res['mensaje'],
+            'valor_anterior' => $res['valor_anterior'] ?? null,
+            'valor_nuevo' => $res['valor_nuevo'] ?? null,
+        ], $res['codigo']);
+    }
+
+    public static function rechazarSolicitud()
+    {
+        isAdministrativo(true);
+        verificarCsrf(true);
+
+        $solicitudId = (int) self::texto('solicitud_id');
+        $respuesta = self::texto('respuesta');
+        $res = SolicitudRectificacion::rechazar($solicitudId, (int) $_SESSION['id'], $respuesta);
+        responderJson([
+            'tipo' => $res['ok'] ? 'exito' : 'error',
+            'mensaje' => $res['mensaje'],
         ], $res['codigo']);
     }
 

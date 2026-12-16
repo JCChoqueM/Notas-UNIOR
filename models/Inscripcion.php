@@ -62,7 +62,8 @@ class Inscripcion extends ActiveRecord
         $sql = "SELECT i.id AS inscripcion_id, o.id AS oferta_id,
                        mo.id AS modulo_id, mo.gestion, mo.numero AS modulo_numero,
                        m.nombre AS materia_nombre, m.color AS materia_color,
-                       n.estado AS nota_estado, n.valor
+                       n.estado AS nota_estado, n.parcial_1, n.parcial_2, n.examen_final,
+                       n.valor, n.observacion
                 FROM inscripciones i
                 JOIN ofertas o ON o.id = i.oferta_id
                 JOIN materias m ON m.id = o.materia_id

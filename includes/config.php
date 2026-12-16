@@ -11,6 +11,7 @@ define('NOTA_APROBACION', 51);
 define('PESO_PARCIAL_1', 35);
 define('PESO_PARCIAL_2', 35);
 define('PESO_EXAMEN_FINAL', 30);
+define('DIAS_EDICION_DOCENTE', 7); // 1 semana tras entrega de acta para edición directa del docente
 
 // Roles y estados válidos
 define('ROLES_VALIDOS', ['estudiante', 'docente', 'administrativo']);

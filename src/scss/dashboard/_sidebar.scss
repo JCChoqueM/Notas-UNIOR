@@ -296,7 +296,42 @@
 
       small {
         font-size: 1.12rem;
-        opacity: 0.78;
+        opacity: 0.9;
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 0.35rem;
+      }
+    }
+
+    .nav-pill {
+      display: inline-flex;
+      align-items: center;
+      padding: 0.1rem 0.5rem;
+      border-radius: 99px;
+      font-size: 1.05rem;
+      font-weight: 700;
+      line-height: 1.3;
+      letter-spacing: 0.01em;
+
+      &.pill-pub {
+        background: rgba(34, 197, 94, 0.22);
+        color: #bbf7d0;
+      }
+
+      &.pill-borr {
+        background: rgba(245, 158, 11, 0.24);
+        color: #fde68a;
+      }
+
+      &.pill-rep {
+        background: rgba(239, 68, 68, 0.26);
+        color: #fecaca;
+      }
+
+      &.pill-pend {
+        background: rgba(255, 255, 255, 0.14);
+        color: rgba(255, 255, 255, 0.85);
       }
     }
   }

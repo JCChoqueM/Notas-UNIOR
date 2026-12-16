@@ -7,13 +7,27 @@ $homeHref = match ($rol) {
 };
 
 $pendientesValidacion = 0;
+$solicitudesPendientesNav = 0;
+$totalPublicadasNav = 0;
 $materiasNav = [];
 $yoNav = (int) ($_SESSION['id'] ?? 0);
 if ($rol === 'administrativo') {
-    $r = \Model\ActiveRecord::db()->query("SELECT COUNT(*) AS n FROM notas WHERE estado = 'enviada'");
+    $r = \Model\ActiveRecord::db()->query(
+        "SELECT SUM(CASE WHEN estado = 'enviada' THEN 1 ELSE 0 END) AS env,
+                SUM(CASE WHEN estado = 'publicada' THEN 1 ELSE 0 END) AS pub
+         FROM notas"
+    );
     if ($r) {
-        $pendientesValidacion = (int) ($r->fetch_assoc()['n'] ?? 0);
+        $filaNav = $r->fetch_assoc();
+        $pendientesValidacion = (int) ($filaNav['env'] ?? 0);
+        $totalPublicadasNav = (int) ($filaNav['pub'] ?? 0);
         $r->free();
+    }
+    $rSol = \Model\ActiveRecord::db()->query("SELECT COUNT(*) AS n FROM solicitudes_rectificacion WHERE estado = 'pendiente'");
+    if ($rSol) {
+        $filaSol = $rSol->fetch_assoc();
+        $solicitudesPendientesNav = (int) ($filaSol['n'] ?? 0);
+        $rSol->free();
     }
 } elseif ($rol === 'docente' && $yoNav > 0) {
     $materiasNav = \Model\Oferta::listarDetalladas(null, $yoNav);
@@ -56,11 +70,15 @@ if ($rol === 'administrativo') {
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="8.5" cy="7" r="4"/><line x1="20" y1="8" x2="20" y2="14"/><line x1="23" y1="11" x2="17" y2="11"/></svg>
                 <span>Inscripciones</span>
             </a>
-            <a class="<?= ($titulo === 'Validación y Rectificaciones') ? 'activo' : '' ?>" href="/admin/validacion">
+            <a class="<?= ($titulo === 'Rectificaciones y Auditoría' || $titulo === 'Validación y Rectificaciones') ? 'activo' : '' ?>" href="/admin/validacion">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
-                <span>Validación</span>
-                <?php if ($pendientesValidacion > 0): ?>
+                <span>Rectificaciones</span>
+                <?php if ($solicitudesPendientesNav > 0): ?>
+                    <span class="insignia-num" title="Solicitudes de rectificación pendientes"><?= $solicitudesPendientesNav ?></span>
+                <?php elseif ($pendientesValidacion > 0): ?>
                     <span class="insignia-num" title="Notas pendientes de validación"><?= $pendientesValidacion ?></span>
+                <?php elseif ($totalPublicadasNav > 0): ?>
+                    <span class="insignia-num" title="Notas publicadas"><?= $totalPublicadasNav ?></span>
                 <?php endif; ?>
             </a>
             <a class="<?= ($titulo === 'Reportes') ? 'activo' : '' ?>" href="/admin/reportes">
@@ -75,22 +93,44 @@ if ($rol === 'administrativo') {
             <?php if (!empty($materiasNav)):
                 $ofertaActivaId = (int) ($oferta['id'] ?? ($_GET['id'] ?? 0));
                 $abiertoDoc = !empty($oferta);
+                $totalPubDoc = 0;
+                $totalInsDoc = 0;
+                foreach ($materiasNav as $mTmp) {
+                    $totalPubDoc += (int) ($mTmp['total_publicada'] ?? 0);
+                    $totalInsDoc += (int) ($mTmp['total_inscritos'] ?? 0);
+                }
             ?>
                 <div class="sidebar-grupo <?= $abiertoDoc ? 'abierto' : '' ?>">
                     <button type="button" class="sidebar-grupo-btn" data-toggle-sublista aria-expanded="<?= $abiertoDoc ? 'true' : 'false' ?>">
                         <span>Desplegar materias</span>
-                        <span class="insignia-num"><?= count($materiasNav) ?></span>
+                        <span class="insignia-num" title="Notas publicadas / total inscritos"><?= $totalPubDoc ?>/<?= $totalInsDoc ?></span>
                         <svg class="chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
                     </button>
                     <div class="sidebar-sublista" <?= $abiertoDoc ? '' : 'hidden' ?>>
                         <?php foreach ($materiasNav as $mNav):
                             $oid = (int) $mNav['id'];
+                            $insM = (int) ($mNav['total_inscritos'] ?? 0);
+                            $pubM = (int) ($mNav['total_publicada'] ?? 0);
+                            $borrM = (int) ($mNav['total_borrador'] ?? 0);
+                            if ($insM > 0 && $pubM === $insM) {
+                                $subEstadoDoc = "Publicadas {$pubM}/{$insM}";
+                                $pillClaseDoc = 'pill-pub';
+                            } elseif ($pubM > 0) {
+                                $subEstadoDoc = "Pub. {$pubM}/{$insM}";
+                                $pillClaseDoc = 'pill-pub';
+                            } elseif ($borrM > 0) {
+                                $subEstadoDoc = "Borrador {$borrM}/{$insM}";
+                                $pillClaseDoc = 'pill-borr';
+                            } else {
+                                $subEstadoDoc = "Sin notas 0/{$insM}";
+                                $pillClaseDoc = 'pill-pend';
+                            }
                         ?>
                             <a href="/docente/oferta?id=<?= $oid ?>" class="<?= $ofertaActivaId === $oid ? 'activo' : '' ?>">
                                 <i class="sub-dot" data-color="<?= s($mNav['materia_color'] ?? '#ee8c00') ?>" aria-hidden="true"></i>
                                 <span class="sub-texto">
                                     <strong><?= s($mNav['materia_nombre']) ?></strong>
-                                    <small>Mód. <?= (int) $mNav['modulo_numero'] ?> · <?= s($mNav['turno']) ?></small>
+                                    <small>Mód. <?= (int) $mNav['modulo_numero'] ?> · <span class="nav-pill <?= $pillClaseDoc ?>"><?= s($subEstadoDoc) ?></span></small>
                                 </span>
                             </a>
                         <?php endforeach; ?>
@@ -104,22 +144,52 @@ if ($rol === 'administrativo') {
             </a>
             <?php if (!empty($materiasNav)):
                 $abiertoEst = ($titulo === 'Mis Calificaciones');
+                $totalPubEst = 0;
+                foreach ($materiasNav as $mTmp) {
+                    if (($mTmp['nota_estado'] ?? '') === 'publicada') {
+                        $totalPubEst++;
+                    }
+                }
             ?>
                 <div class="sidebar-grupo <?= $abiertoEst ? 'abierto' : '' ?>">
                     <button type="button" class="sidebar-grupo-btn" data-toggle-sublista aria-expanded="<?= $abiertoEst ? 'true' : 'false' ?>">
                         <span>Mis Materias</span>
-                        <span class="insignia-num"><?= count($materiasNav) ?></span>
+                        <span class="insignia-num" title="Materias con notas publicadas"><?= $totalPubEst ?>/<?= count($materiasNav) ?></span>
                         <svg class="chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
                     </button>
                     <div class="sidebar-sublista" <?= $abiertoEst ? '' : 'hidden' ?>>
                         <?php foreach ($materiasNav as $mNav):
                             $publicada = ($mNav['nota_estado'] ?? '') === 'publicada';
+                            $enBorrador = in_array($mNav['nota_estado'] ?? '', ['borrador', 'observada', 'enviada'], true);
+                            $tresCompletas = $mNav['parcial_1'] !== null && $mNav['parcial_2'] !== null && $mNav['examen_final'] !== null;
+                            $esAbandono = ($mNav['observacion'] ?? '') === 'Abandono';
+                            $notaVal = $mNav['valor'] !== null ? (int) $mNav['valor'] : null;
                         ?>
                             <a href="/mis-calificaciones?modulo=<?= (int) $mNav['modulo_id'] ?>#materia-<?= (int) $mNav['inscripcion_id'] ?>">
                                 <i class="sub-dot" data-color="<?= s($mNav['materia_color'] ?? '#ee8c00') ?>" aria-hidden="true"></i>
                                 <span class="sub-texto">
                                     <strong><?= s($mNav['materia_nombre']) ?></strong>
-                                    <small>Mód. <?= (int) $mNav['modulo_numero'] ?> · <?= $publicada ? 'Nota: ' . (int) $mNav['valor'] : 'En curso' ?></small>
+                                    <small>
+                                        Mód. <?= (int) $mNav['modulo_numero'] ?> ·
+                                        <?php if ($publicada && $tresCompletas && $notaVal !== null): ?>
+                                            <?php if ($esAbandono): ?>
+                                                <span class="nav-pill pill-rep">Abandono: 0</span>
+                                            <?php else: ?>
+                                                <span class="nav-pill <?= $notaVal >= NOTA_APROBACION ? 'pill-pub' : 'pill-rep' ?>">Final: <?= $notaVal ?></span>
+                                            <?php endif; ?>
+                                        <?php elseif ($publicada): ?>
+                                            <?php $llenosNav = \Model\Nota::contarComponentes(
+                                                $mNav['parcial_1'] !== null ? (int) $mNav['parcial_1'] : null,
+                                                $mNav['parcial_2'] !== null ? (int) $mNav['parcial_2'] : null,
+                                                $mNav['examen_final'] !== null ? (int) $mNav['examen_final'] : null
+                                            ); ?>
+                                            <span class="nav-pill pill-borr">Parcial: <?= $llenosNav ?>/3</span>
+                                        <?php elseif ($enBorrador): ?>
+                                            <span class="nav-pill pill-borr">Borrador (sin publicar)</span>
+                                        <?php else: ?>
+                                            <span class="nav-pill pill-pend">Sin publicar</span>
+                                        <?php endif; ?>
+                                    </small>
                                 </span>
                             </a>
                         <?php endforeach; ?>

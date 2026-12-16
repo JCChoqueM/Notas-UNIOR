@@ -27,9 +27,9 @@
             <?php foreach ($ofertas as $o):
                 $inscritos = (int) $o['total_inscritos'];
                 $borrador = (int) $o['total_borrador'];
-                $enviada = (int) $o['total_enviada'];
                 $observada = (int) $o['total_observada'];
                 $publicada = (int) $o['total_publicada'];
+                $edicion = \Model\Oferta::estadoEdicionDocente($o['entregada_en'] ?? null);
             ?>
                 <article class="tarjeta oferta-card">
                     <header>
@@ -48,17 +48,27 @@
                     </header>
                     <div class="estado-resumen-chips">
                         <span class="chip">Inscritos: <?= $inscritos ?></span>
-                        <?php if ($borrador > 0): ?><span class="est est-pendiente">Borrador: <?= $borrador ?></span><?php endif; ?>
+                        <?php if ($edicion['entregada'] && !$edicion['puede_editar']): ?>
+                            <span class="est est-aprobada">Acta cerrada (solicitud a Coordinación)</span>
+                        <?php elseif ($edicion['entregada'] && $edicion['puede_editar']): ?>
+                            <span class="est est-aprobada">Acta entregada (<?= (int) $edicion['dias_restantes'] ?>d para editar)</span>
+                        <?php elseif ($publicada > 0): ?>
+                            <span class="est est-hecha">Parciales publicados: <?= $publicada ?>/<?= $inscritos ?></span>
+                        <?php endif; ?>
+                        <?php if ($borrador > 0): ?><span class="est est-pendiente">Borrador (sin publicar): <?= $borrador ?></span><?php endif; ?>
                         <?php if ($observada > 0): ?><span class="est est-devuelta">Observadas: <?= $observada ?></span><?php endif; ?>
-                        <?php if ($enviada > 0): ?><span class="est est-hecha">Enviadas: <?= $enviada ?></span><?php endif; ?>
-                        <?php if ($publicada > 0): ?><span class="est est-aprobada">Publicadas: <?= $publicada ?></span><?php endif; ?>
+                        <?php if ($publicada === 0 && $borrador === 0 && $observada === 0): ?>
+                            <span class="est est-pendiente">Sin notas cargadas</span>
+                        <?php endif; ?>
                     </div>
                     <footer>
                         <div class="footer-izq">
                             <span class="fecha-chip">Cierre: <?= s($o['fecha_cierre']) ?></span>
                         </div>
                         <div class="footer-der">
-                            <a href="/docente/oferta?id=<?= (int) $o['id'] ?>" class="btn-prim">Cargar / ver notas</a>
+                            <a href="/docente/oferta?id=<?= (int) $o['id'] ?>" class="btn-prim">
+                                <?= ($edicion['entregada'] && !$edicion['puede_editar']) ? 'Ver acta / solicitar cambio' : 'Cargar / publicar notas' ?>
+                            </a>
                         </div>
                     </footer>
                 </article>

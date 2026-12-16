@@ -40,7 +40,7 @@
                         <td><?= $f['examen_final'] !== null ? (int) $f['examen_final'] : '—' ?></td>
                         <td><strong><?= $val !== null ? $val : '—' ?></strong></td>
                         <td><?= s($f['estado'] ?? 'sin_cargar') ?></td>
-                        <td><?= $val === null ? 'Pendiente' : ($val >= NOTA_APROBACION ? 'Aprobado' : 'Reprobado') ?></td>
+                        <td><?= s(\Model\Nota::etiquetaResultado($val, $f['observacion'] ?? null)) ?></td>
                         <td><?= s($f['publicada_en'] ?? '—') ?></td>
                     </tr>
                 <?php endforeach; ?>
@@ -57,7 +57,7 @@
                         <td><?= $val !== null ? (int) $f['parcial_1'] . ' / ' . (int) $f['parcial_2'] . ' / ' . (int) $f['examen_final'] : '—' ?></td>
                         <td><strong><?= $val !== null ? $val : '—' ?></strong></td>
                         <td><?= s($f['estado'] ?? 'sin_cargar') ?></td>
-                        <td><?= $val === null ? 'Pendiente' : ($val >= NOTA_APROBACION ? 'Aprobado' : 'Reprobado') ?></td>
+                        <td><?= s(\Model\Nota::etiquetaResultado($val, $f['observacion'] ?? null)) ?></td>
                     </tr>
                 <?php endforeach; ?>
             </tbody>

@@ -8,8 +8,10 @@
 - Fase 4 (Sprint 4): rectificación transaccional con motivo obligatorio conservando `valor_original` y trazabilidad en `auditoria_notas`, los 4 reportes administrativos (Acta, Historial, Estado de publicación con días hábiles, Auditoría) en pantalla, CSV e imprimible, y suite completa en PHPUnit (`tests/NotasUniorTest.php` con PF-01 a PF-14 y pruebas extra de control de acceso).
 - Fase 5 (Sprint 5): retiro del código legado de SchoolTask (tareas, partes, tutores, tutelados, vínculos, invitaciones, registro público y correo SMTP), identidad visual institucional UNIOR (`public/img/logo-unior-white.webp`), compilación de assets con Vite (`npm run build`), actualización de `docker/respaldo.sh`, listado de `credenciales-demo.txt`, actualización de `docs/referencia/perfil.md` (sin menciones a Laravel fuera de antecedentes) y revisión de interfaz móvil.
 - Ajuste para demostración (8.º semestre y parciales 35/35/30):
-  - Ponderación de notas en `parcial_1` (35%), `parcial_2` (35%) y `examen_final` (30%) con cálculo automático de la nota final entera (0–100) en registro, validación, rectificación, consulta del estudiante, impresión y reportes CSV.
-  - Seeder enfocado exclusivamente en **8.º semestre** (1 administrativo, 2 docentes, 6 estudiantes, 6 materias/ofertas de 8.º semestre y **6 validaciones pendientes** para demostración ágil).
+  - Ponderación de notas en `parcial_1` (35%), `parcial_2` (35%) y `examen_final` (30%) con cálculo automático de la nota final entera (0–100) en registro, publicación, rectificación, consulta del estudiante, impresión y reportes CSV.
+  - Seeder enfocado exclusivamente en **8.º semestre** (1 administrativo, 2 docentes, 6 estudiantes, 6 materias/ofertas de 8.º semestre, 12 notas publicadas, 1 rectificada, borradores listos para publicar en 1 clic y materias sin cargar).
+  - Publicación directa por el docente (`POST /api/docente/publicar`) con registro automático de **abandono (0)** para estudiantes cuyos tres cuadros permanezcan vacíos al momento de publicar; Coordinación conserva rectificaciones con motivo y auditoría.
+  - Retroalimentación visual reforzada en navegación lateral (conteo de publicadas/inscritos, estado por materia y nota final al completar los 3 componentes), tarjetas de estudiante (componentes 1P/2P/EF destacados y Nota Final prominente) y vista docente.
   - Botón **Reiniciar BD a datos por defecto** en `/admin` (`POST /api/admin/reiniciar-bd`) protegido por rol administrativo y CSRF.
   - Menú desplegable de materias en la barra lateral para **docente** y **estudiante**.
 
@@ -45,4 +47,4 @@
 | 14/12/2026 | 0 | Plan y paquete de continuación (MVC propio) | No aplica |
 | 14/12/2026 | 1–5 | Implementación completa UNIOR Notas, seeder Anexo G, retiro legado y suite PF-01..PF-14 | PHPUnit: 19/19 OK (126 aserciones) |
 | 15/12/2026 | Cierre | Logo UNIOR, limpieza de `Materia`, actualización de `docs/referencia/perfil.md` (sin Laravel fuera de antecedentes), verificación HTTP y cierre Git | PHPUnit: 21/21 OK (587 aserciones); Vite build OK |
-| 15/12/2026 | Demo | Parciales 35/35/30, seeder 8.º semestre (6 validaciones pendientes), botón reiniciar BD y materias desplegables en sidebar | PHPUnit: 22/22 OK (288 aserciones); Vite build OK |
+| 15/12/2026 | Demo | Parciales 35/35/30, seeder 8.º semestre, publicación directa del docente, abandono por cuadros vacíos, retroalimentación en vistas/navegación y reiniciar BD | PHPUnit OK; Vite build OK |

@@ -36,7 +36,10 @@ $router->get('/docente', [DocenteController::class, 'index']);
 $router->get('/docente/oferta', [DocenteController::class, 'oferta']);
 $router->post('/api/docente/nota', [DocenteController::class, 'guardarNota']);
 $router->post('/api/docente/notas-lote', [DocenteController::class, 'guardarLote']);
+$router->post('/api/docente/publicar-parciales', [DocenteController::class, 'publicarParciales']);
+$router->post('/api/docente/publicar', [DocenteController::class, 'publicar']);
 $router->post('/api/docente/enviar', [DocenteController::class, 'enviarAValidacion']);
+$router->post('/api/docente/solicitar-rectificacion', [DocenteController::class, 'solicitarRectificacion']);
 
 // Administrativo: panel, usuarios y validación/rectificación
 $router->get('/admin', [AdminController::class, 'index']);
@@ -52,6 +55,8 @@ $router->post('/api/admin/oferta/validar', [AdminController::class, 'validarOfer
 $router->post('/api/admin/nota/observar', [AdminController::class, 'observarNota']);
 $router->post('/api/admin/nota/rectificar', [AdminController::class, 'rectificarNota']);
 $router->get('/api/admin/nota/historial', [AdminController::class, 'historialNota']);
+$router->post('/api/admin/solicitud/aprobar', [AdminController::class, 'aprobarSolicitud']);
+$router->post('/api/admin/solicitud/rechazar', [AdminController::class, 'rechazarSolicitud']);
 
 // Administrativo: materias
 $router->get('/admin/materias', [MateriaController::class, 'index']);

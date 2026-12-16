@@ -726,18 +726,19 @@ restricción para que cada estudiante consulte únicamente sus propias
 calificaciones.
 
 Reglas de registro y rectificación de calificaciones. El flujo previsto
-es el siguiente: el docente carga las notas de su materia y módulo; el
-sistema valida el rango permitido y que el estudiante pertenezca a la
-materia; la autoridad académica o el usuario administrativo que la
-carrera designe valida la nota, y solo entonces queda visible para el
-estudiante; el estudiante consulta únicamente sus notas publicadas; y
-toda rectificación posterior la realiza un usuario autorizado, con
-indicación del motivo, y queda registrada con usuario, fecha, valor
-anterior y valor nuevo, sin borrar la nota original. El registro
-oficial, firmado y foliado, seguirá siendo la fuente de verdad. El flujo
-definitivo se ajustará con las entrevistas del diagnóstico y con el
-reglamento interno de la UNIOR, y el cumplimiento del sistema se
-verificará con los criterios de aceptación del apartado 1.3.3.
+es el siguiente: el docente carga las notas de su materia y módulo en
+borrador y las publica directamente cuando estén listas (las filas sin
+notas registradas al momento de publicar se registran automáticamente
+como abandono con calificación 0); el sistema valida el rango permitido y
+que el estudiante pertenezca a la materia; mientras estén en borrador no
+son visibles para el estudiante; el estudiante consulta únicamente sus
+notas publicadas; y toda rectificación posterior la realiza un usuario
+autorizado de Dirección/Coordinación, con indicación del motivo, y queda
+registrada con usuario, fecha, valor anterior y valor nuevo, sin borrar la
+nota original. El registro oficial, firmado y foliado, seguirá siendo la
+fuente de verdad. El flujo definitivo se ajustará con las entrevistas del
+diagnóstico y con el reglamento interno de la UNIOR, y el cumplimiento del
+sistema se verificará con los criterios de aceptación del apartado 1.3.3.
 
 La evaluación de los cambios se realizará mediante un diseño
 preexperimental de un solo grupo, con medición antes y después de la
@@ -2022,8 +2023,8 @@ Firma del participante (si corresponde):
 | PF-10      | Trazabilidad             | Usuario autorizado modifica una calificación                              | El sistema registra usuario, fecha, motivo, valor anterior y valor nuevo, y conserva la nota original. |
 | PF-11      | Sesión                   | Usuario cierra sesión                                                     | La sesión finaliza y las páginas protegidas requieren autenticación.                                   |
 | PF-12      | Interfaz adaptable       | Acceso desde computadora y teléfono con navegador                         | La interfaz mantiene legibilidad y permite completar las operaciones principales.                      |
-| PF-13      | Validación y publicación | Docente carga una nota que aún no fue validada por la autoridad           | La nota no es visible para el estudiante hasta que se valida.                                          |
-| PF-14      | Integridad               | Se compara la nota que ve el estudiante con el registro oficial validado  | Los valores coinciden en el 100 % de los casos verificados.                                            |
+| PF-13      | Publicación y borrador   | Docente guarda una nota en borrador sin publicarla o publica con cuadros vacíos | El borrador no es visible para el estudiante hasta que el docente publica; los cuadros vacíos al publicar se registran como abandono (0). |
+| PF-14      | Integridad               | Se compara la nota que ve el estudiante con el registro oficial publicado | Los valores coinciden en el 100 % de los casos verificados.                                            |
 
 Registro de ejecución: fecha: \_\_\_\_\_\_\_\_; versión:
 \_\_\_\_\_\_\_\_; responsable: \_\_\_\_\_\_\_\_; resultado: Aprobado /

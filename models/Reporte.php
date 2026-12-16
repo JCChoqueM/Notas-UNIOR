@@ -24,7 +24,7 @@ class Reporte
         $sql = "SELECT est.codigo AS estudiante_codigo, est.nombre AS estudiante_nombre,
                        est.email AS estudiante_email,
                        n.parcial_1, n.parcial_2, n.examen_final,
-                       n.valor, n.valor_original, n.estado, n.publicada_en,
+                       n.valor, n.valor_original, n.estado, n.observacion, n.publicada_en,
                        val.nombre AS validada_por_nombre
                 FROM inscripciones i
                 JOIN usuarios est ON est.id = i.estudiante_id
@@ -44,7 +44,7 @@ class Reporte
                        o.turno, o.aula,
                        doc.nombre AS docente_nombre,
                        n.parcial_1, n.parcial_2, n.examen_final,
-                       n.valor, n.valor_original, n.estado, n.publicada_en, n.primera_vista_en
+                       n.valor, n.valor_original, n.estado, n.observacion, n.publicada_en, n.primera_vista_en
                 FROM inscripciones i
                 JOIN ofertas o ON o.id = i.oferta_id
                 JOIN materias m ON m.id = o.materia_id

@@ -14,21 +14,21 @@
             <strong><?= (int) $stats['ofertas'] ?></strong>
         </div>
         <div class="kpi-card">
-            <span>Por validar</span>
-            <strong class="<?= $stats['pendientes_validacion'] > 0 ? 'texto-aviso' : '' ?>"><?= (int) $stats['pendientes_validacion'] ?></strong>
-        </div>
-        <div class="kpi-card">
-            <span>Observadas</span>
-            <strong><?= (int) $stats['observadas'] ?></strong>
+            <span>En borrador</span>
+            <strong class="<?= $stats['borrador'] > 0 ? 'texto-aviso' : '' ?>"><?= (int) $stats['borrador'] ?></strong>
         </div>
         <div class="kpi-card">
             <span>Publicadas</span>
             <strong class="texto-exito"><?= (int) $stats['publicadas'] ?></strong>
         </div>
+        <div class="kpi-card">
+            <span>Rectificaciones</span>
+            <strong><?= (int) $stats['rectificadas'] ?></strong>
+        </div>
     </div>
 
     <div class="accesos-rapidos">
-        <a href="/admin/validacion" class="btn-prim">Ir a Bandeja de Validación</a>
+        <a href="/admin/validacion" class="btn-prim">Rectificaciones y Auditoría</a>
         <a href="/admin/usuarios" class="btn-sec">Gestionar Usuarios</a>
         <a href="/admin/inscripciones" class="btn-sec">Inscripciones</a>
         <a href="/admin/reportes" class="btn-sec">Ver Reportes</a>
@@ -37,11 +37,11 @@
         </button>
     </div>
 
-    <h3 class="subtitulo">Últimas notas enviadas pendientes de validación</h3>
-    <?php if (empty($pendientes)): ?>
+    <h3 class="subtitulo">Últimas calificaciones publicadas</h3>
+    <?php if (empty($ultimasPublicadas)): ?>
         <div class="estado-vacio">
-            <h4>Bandeja al día</h4>
-            <p>No hay calificaciones enviadas esperando validación en este momento.</p>
+            <h4>Sin calificaciones publicadas</h4>
+            <p>Cuando los docentes publiquen calificaciones, aparecerán aquí para seguimiento y eventuales rectificaciones.</p>
         </div>
     <?php else: ?>
         <div class="tabla-responsive">
@@ -51,28 +51,31 @@
                         <th>Módulo</th>
                         <th>Materia</th>
                         <th>Estudiante</th>
-                        <th>Docente</th>
                         <th>1P / 2P / EF</th>
                         <th>Final</th>
-                        <th>Enviada</th>
+                        <th>Publicada</th>
                     </tr>
                 </thead>
                 <tbody>
-                    <?php foreach ($pendientes as $p): ?>
+                    <?php foreach ($ultimasPublicadas as $p):
+                        $fueRectificada = $p['valor_original'] !== null && (int) $p['valor_original'] !== (int) $p['valor'];
+                    ?>
                         <tr>
                             <td data-label="Módulo"><?= s($p['gestion']) ?> · Mód. <?= (int) $p['modulo_numero'] ?></td>
                             <td data-label="Materia"><?= s($p['materia_nombre']) ?></td>
                             <td data-label="Estudiante"><?= s($p['estudiante_nombre']) ?> <small class="nota">(<?= s($p['estudiante_codigo'] ?? '') ?>)</small></td>
-                            <td data-label="Docente"><?= s($p['docente_nombre'] ?? '—') ?></td>
                             <td data-label="1P / 2P / EF"><?= (int) $p['parcial_1'] ?> / <?= (int) $p['parcial_2'] ?> / <?= (int) $p['examen_final'] ?></td>
-                            <td data-label="Final"><strong><?= (int) $p['valor'] ?></strong></td>
-                            <td data-label="Enviada"><?= s($p['enviada_en']) ?></td>
+                            <td data-label="Final">
+                                <strong><?= (int) $p['valor'] ?></strong>
+                                <?php if ($fueRectificada): ?><span class="chip">Rectificada</span><?php endif; ?>
+                            </td>
+                            <td data-label="Publicada"><?= s($p['publicada_en']) ?></td>
                         </tr>
                     <?php endforeach; ?>
                 </tbody>
             </table>
         </div>
-        <p class="nota"><a href="/admin/validacion" class="enlace">Abrir bandeja completa de validación →</a></p>
+        <p class="nota"><a href="/admin/validacion" class="enlace">Ir a Rectificaciones y Auditoría →</a></p>
     <?php endif; ?>
 </div>
 <?php

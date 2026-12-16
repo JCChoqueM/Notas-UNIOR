@@ -8,6 +8,7 @@ use Model\Materia;
 use Model\Modulo;
 use Model\Nota;
 use Model\Oferta;
+use Model\SolicitudRectificacion;
 use Model\Usuario;
 
 class SeederUNIOR
@@ -35,7 +36,7 @@ class SeederUNIOR
         $passwordHash = password_hash(self::PASSWORD_DEMO, PASSWORD_BCRYPT);
 
         if ($limpiar) {
-            foreach (['auditoria_notas', 'notas', 'inscripciones', 'ofertas', 'modulos', 'materias', 'usuarios', 'intentos_login'] as $tabla) {
+            foreach (['solicitudes_rectificacion', 'auditoria_notas', 'notas', 'inscripciones', 'ofertas', 'modulos', 'materias', 'usuarios', 'intentos_login'] as $tabla) {
                 $db->query("DELETE FROM {$tabla}");
             }
         }
@@ -192,11 +193,12 @@ class SeederUNIOR
         }
 
         // 7. Generar notas con 1.er parcial (35%), 2.do parcial (35%) y examen final (30%)
-        // Cantidad controlada para demostración ágil (~6 por validar, 1 observada, publicadas + 1 rectificación, borrador y sin cargar)
+        // Publicación directa por el docente; Coordinación conserva rectificación con motivo y auditoría
         $adminId = (int) $admin->id;
         $rectificaciones = 0;
 
-        // Mód 1 - INTELIGENCIA ARTIFICIAL (DOC-01): 5 publicadas (1 rectificada) + 1 observada
+        // Mód 1 - INTELIGENCIA ARTIFICIAL (DOC-01): acta entregada hace 12 días (plazo de 7 días vencido),
+        // con 1 rectificación de Coordinación y 1 solicitud pendiente del docente para demostrar el flujo
         if (!empty($inscripcionesPorOferta['INTELIGENCIA ARTIFICIAL'])) {
             $lista = $inscripcionesPorOferta['INTELIGENCIA ARTIFICIAL'];
             $ofertaId = (int) $lista[0]['oferta']->id;
@@ -209,29 +211,38 @@ class SeederUNIOR
                 $res = Nota::guardarBorrador((int) $item['inscripcion']->id, $p1, $p2, $ef, $docId);
                 $notasIds[$idx] = ['id' => (int) $res['nota']['id'], 'p1' => $p1, 'p2' => $p2, 'ef' => $ef];
             }
-            Nota::enviarAValidacion($ofertaId, $docId);
-            foreach ($notasIds as $idx => $meta) {
-                if ($idx === count($notasIds) - 1) {
-                    Nota::observar($meta['id'], 'Verificar puntaje del examen final antes de publicar.', $adminId);
-                } else {
-                    Nota::validarPublicar($meta['id'], $adminId);
-                    if ($idx === 0) {
-                        $nuevoEf = min(100, $meta['ef'] + 12);
-                        Nota::rectificar(
-                            $meta['id'],
-                            $meta['p1'],
-                            $meta['p2'],
-                            $nuevoEf,
-                            'Corrección de examen final según acta física firmada.',
-                            $adminId
-                        );
-                        $rectificaciones++;
-                    }
-                }
-            }
+            Nota::publicarPorDocente($ofertaId, $docId);
+
+            // Simular entrega hace 12 días para demostrar plazo vencido y solicitud a Coordinación
+            $hace12Dias = date('Y-m-d H:i:s', strtotime('-12 days'));
+            $db->query("UPDATE ofertas SET entregada_en = '{$hace12Dias}' WHERE id = {$ofertaId}");
+
+            // Rectificación de demostración por Coordinación (conserva valor_original)
+            $meta = $notasIds[0];
+            $nuevoEf = min(100, $meta['ef'] + 12);
+            Nota::rectificar(
+                $meta['id'],
+                $meta['p1'],
+                $meta['p2'],
+                $nuevoEf,
+                'Corrección de examen final según acta física firmada.',
+                $adminId
+            );
+            $rectificaciones++;
+
+            // Solicitud de rectificación pendiente enviada por DOC-01 tras vencer la semana
+            $metaSol = $notasIds[1];
+            SolicitudRectificacion::crearSolicitud(
+                $metaSol['id'],
+                $docId,
+                $metaSol['p1'],
+                min(100, $metaSol['p2'] + 10),
+                $metaSol['ef'],
+                'Revisión de 2.do parcial solicitada por el estudiante con respaldo de evaluación.'
+            );
         }
 
-        // Mód 1 - REDES DE COMPUTADORAS II (DOC-02): todas publicadas (6)
+        // Mód 1 - REDES DE COMPUTADORAS II (DOC-02): acta entregada hoy (dentro de los 7 días de edición directa)
         if (!empty($inscripcionesPorOferta['REDES DE COMPUTADORAS II'])) {
             $lista = $inscripcionesPorOferta['REDES DE COMPUTADORAS II'];
             $ofertaId = (int) $lista[0]['oferta']->id;
@@ -242,25 +253,24 @@ class SeederUNIOR
                 $ef = 60 + (($idx * 8) % 32);
                 Nota::guardarBorrador((int) $item['inscripcion']->id, $p1, $p2, $ef, $docId);
             }
-            Nota::enviarAValidacion($ofertaId, $docId);
-            Nota::validarPublicarOferta($ofertaId, $adminId);
+            Nota::publicarPorDocente($ofertaId, $docId);
         }
 
-        // Mód 2 - ADMINISTRACION DE SISTEMAS DE INFORMACION (DOC-01): 6 enviadas (bandeja ágil para demostrar validación)
+        // Mód 2 - ADMINISTRACION DE SISTEMAS DE INFORMACION (DOC-01):
+        // Notas parciales publicadas progresivamente (1P y/o 2P visibles al estudiante antes del Examen Final)
         if (!empty($inscripcionesPorOferta['ADMINISTRACION DE SISTEMAS DE INFORMACION'])) {
             $lista = $inscripcionesPorOferta['ADMINISTRACION DE SISTEMAS DE INFORMACION'];
             $ofertaId = (int) $lista[0]['oferta']->id;
             $docId = (int) $lista[0]['oferta']->docente_id;
             foreach ($lista as $idx => $item) {
-                $p1 = 48 + (($idx * 8) % 42);
-                $p2 = 52 + (($idx * 7) % 40);
-                $ef = 50 + (($idx * 9) % 40);
-                Nota::guardarBorrador((int) $item['inscripcion']->id, $p1, $p2, $ef, $docId);
+                $p1 = 54 + (($idx * 8) % 36);
+                $p2 = $idx < 3 ? (58 + (($idx * 7) % 34)) : '';
+                Nota::guardarBorrador((int) $item['inscripcion']->id, $p1, $p2, '', $docId);
             }
-            Nota::enviarAValidacion($ofertaId, $docId);
+            Nota::publicarParcialesPorDocente($ofertaId, $docId);
         }
 
-        // Mód 3 - OPTATIVA III (DOC-01) y METODOLOGIA DE LA INVESTIGACION (DOC-02): mitad en borrador, mitad sin cargar
+        // Mód 3 - OPTATIVA III (DOC-01) y METODOLOGIA DE LA INVESTIGACION (DOC-02): mitad en borrador (parciales y completas), mitad sin cargar
         foreach (['OPTATIVA III', 'METODOLOGIA DE LA INVESTIGACION'] as $nombreMat) {
             if (empty($inscripcionesPorOferta[$nombreMat])) {
                 continue;
@@ -270,8 +280,8 @@ class SeederUNIOR
             foreach ($lista as $idx => $item) {
                 if ($idx < 3) {
                     $p1 = 60 + (($idx * 9) % 30);
-                    $p2 = 65 + (($idx * 7) % 28);
-                    $ef = 58 + (($idx * 10) % 32);
+                    $p2 = $idx < 2 ? (65 + (($idx * 7) % 28)) : '';
+                    $ef = $idx === 0 ? (58 + (($idx * 10) % 32)) : '';
                     Nota::guardarBorrador((int) $item['inscripcion']->id, $p1, $p2, $ef, $docId);
                 }
             }

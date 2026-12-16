@@ -446,7 +446,7 @@ final class NotasUniorTest extends TestCase
 
         $insId = (int) $row['inscripcion_id'];
 
-        // Docente carga nota (borrador: 70*0.35 + 80*0.35 + 80*0.30 = 24.5 + 28 + 24 = 76.5 -> 77) y la envía a validación
+        // Docente carga nota (borrador: 70*0.35 + 80*0.35 + 80*0.30 = 24.5 + 28 + 24 = 76.5 -> 77) sin publicar aún
         [$jarDoc] = $this->loginHttp($row['doc_email'], SeederUNIOR::PASSWORD_DEMO);
         $csrfDoc = $this->obtenerCsrfDePanel($jarDoc, '/docente/oferta?id=' . $row['oferta_id']);
         $rCarga = $this->http('POST', '/api/docente/nota', [
@@ -457,33 +457,60 @@ final class NotasUniorTest extends TestCase
             'examen_final' => '80',
         ], $jarDoc);
         $this->assertSame(200, $rCarga['status']);
-        $notaId = (int) json_decode($rCarga['body'], true)['nota']['id'];
 
-        $rEnvio = $this->http('POST', '/api/docente/enviar', [
-            'csrf' => $csrfDoc,
-            'oferta_id' => $row['oferta_id'],
-        ], $jarDoc);
-        $this->assertSame(200, $rEnvio['status']);
-
-        // Estudiante aún NO debe ver la nota mientras no esté validada
+        // Estudiante aún NO debe ver la nota mientras esté en borrador (sin publicar)
         [$jarEst] = $this->loginHttp($row['est_codigo'], SeederUNIOR::PASSWORD_DEMO);
         $consultaAntes = $this->http('GET', '/api/estudiante/nota?inscripcion_id=' . $insId, [], $jarEst);
         $this->assertSame(403, $consultaAntes['status']);
 
-        // Administrativo valida y publica
-        [$jarAdmin] = $this->loginHttp('admin@demo.test', SeederUNIOR::PASSWORD_DEMO);
-        $csrfAdmin = $this->obtenerCsrfDePanel($jarAdmin, '/admin/validacion');
-        $rVal = $this->http('POST', '/api/admin/nota/validar', [
-            'csrf' => $csrfAdmin,
-            'nota_id' => $notaId,
-        ], $jarAdmin);
-        $this->assertSame(200, $rVal['status']);
+        // Verificar también una inscripción vacía en la misma oferta para probar abandono automático al publicar
+        $otraVacia = $db->query(
+            "SELECT i.id AS inscripcion_id, est.codigo AS est_codigo
+             FROM inscripciones i
+             JOIN usuarios est ON est.id = i.estudiante_id
+             LEFT JOIN notas n ON n.inscripcion_id = i.id
+             WHERE i.oferta_id = " . (int) $row['oferta_id'] . "
+               AND i.id != {$insId}
+               AND n.id IS NULL
+             LIMIT 1"
+        )->fetch_assoc();
+
+        $postPub = [
+            'csrf' => $csrfDoc,
+            'oferta_id' => $row['oferta_id'],
+            "notas[{$insId}][parcial_1]" => '70',
+            "notas[{$insId}][parcial_2]" => '80',
+            "notas[{$insId}][examen_final]" => '80',
+        ];
+        if ($otraVacia) {
+            $postPub["notas[{$otraVacia['inscripcion_id']}][parcial_1]"] = '';
+            $postPub["notas[{$otraVacia['inscripcion_id']}][parcial_2]"] = '';
+            $postPub["notas[{$otraVacia['inscripcion_id']}][examen_final]"] = '';
+        }
+
+        // Docente publica directamente
+        $rPub = $this->http('POST', '/api/docente/publicar', $postPub, $jarDoc);
+        $this->assertSame(200, $rPub['status']);
 
         // Ahora sí es visible para el estudiante con valor exacto 77
         $consultaDespues = $this->http('GET', '/api/estudiante/nota?inscripcion_id=' . $insId, [], $jarEst);
         $this->assertSame(200, $consultaDespues['status']);
         $json = json_decode($consultaDespues['body'], true);
         $this->assertSame(77, (int) ($json['nota']['valor'] ?? -1));
+
+        // La fila sin notas llenadas al publicar debe quedar registrada como Abandono (0)
+        if ($otraVacia) {
+            [$jarOtroEst] = $this->loginHttp($otraVacia['est_codigo'], SeederUNIOR::PASSWORD_DEMO);
+            $consultaAbandono = $this->http('GET', '/api/estudiante/nota?inscripcion_id=' . $otraVacia['inscripcion_id'], [], $jarOtroEst);
+            $this->assertSame(200, $consultaAbandono['status']);
+            $jsonAb = json_decode($consultaAbandono['body'], true);
+            $this->assertSame(0, (int) ($jsonAb['nota']['valor'] ?? -1));
+            $this->assertSame('Abandono', $jsonAb['nota']['observacion'] ?? '');
+
+            $htmlOtro = $this->http('GET', '/mis-calificaciones', [], $jarOtroEst);
+            $this->assertSame(200, $htmlOtro['status']);
+            $this->assertStringContainsString('Abandono', $htmlOtro['body']);
+        }
     }
 
     public function test_pf14_integridad_valores_estudiante_coinciden_con_bd(): void
@@ -534,19 +561,30 @@ final class NotasUniorTest extends TestCase
     public function test_extra_docente_no_puede_publicar_ni_rectificar(): void
     {
         $db = ActiveRecord::db();
-        $enviada = $db->query("SELECT id FROM notas WHERE estado = 'enviada' LIMIT 1")->fetch_assoc();
+        $doc1 = Usuario::buscarPorIdentificador('marcelo.vargas@demo.test');
+        $ofertaAjena = $db->query(
+            "SELECT id FROM ofertas WHERE docente_id IS NOT NULL AND docente_id != " . (int) $doc1->id . " LIMIT 1"
+        )->fetch_assoc();
         $publicada = $db->query("SELECT id FROM notas WHERE estado = 'publicada' LIMIT 1")->fetch_assoc();
-        $this->assertNotNull($enviada);
+        $this->assertNotNull($ofertaAjena);
         $this->assertNotNull($publicada);
 
-        [$jarDoc] = $this->loginHttp('marcelo.vargas@demo.test', SeederUNIOR::PASSWORD_DEMO);
+        [$jarDoc] = $this->loginHttp($doc1->email, SeederUNIOR::PASSWORD_DEMO);
         $csrf = $this->obtenerCsrfDePanel($jarDoc, '/docente');
 
-        $rPub = $this->http('POST', '/api/admin/nota/validar', [
+        // Un docente no puede publicar una oferta de otro docente
+        $rPubAjena = $this->http('POST', '/api/docente/publicar', [
             'csrf' => $csrf,
-            'nota_id' => $enviada['id'],
+            'oferta_id' => $ofertaAjena['id'],
         ], $jarDoc);
-        $this->assertSame(403, $rPub['status']);
+        $this->assertSame(403, $rPubAjena['status']);
+
+        // Un docente no puede usar endpoints administrativos de validación ni rectificación
+        $rValAdmin = $this->http('POST', '/api/admin/nota/validar', [
+            'csrf' => $csrf,
+            'nota_id' => $publicada['id'],
+        ], $jarDoc);
+        $this->assertSame(403, $rValAdmin['status']);
 
         $rRec = $this->http('POST', '/api/admin/nota/rectificar', [
             'csrf' => $csrf,
@@ -605,9 +643,10 @@ final class NotasUniorTest extends TestCase
         )->fetch_assoc();
         $this->assertNull($auditoria['docente_id']);
 
-        $enviadas = (int) $db->query("SELECT COUNT(*) AS n FROM notas WHERE estado = 'enviada'")->fetch_assoc()['n'];
-        $this->assertGreaterThanOrEqual(4, $enviadas);
-        $this->assertLessThanOrEqual(10, $enviadas, 'La bandeja de validación demo debe ser manejable (no >40)');
+        $borradores = (int) $db->query("SELECT COUNT(*) AS n FROM notas WHERE estado = 'borrador'")->fetch_assoc()['n'];
+        $publicadas = (int) $db->query("SELECT COUNT(*) AS n FROM notas WHERE estado = 'publicada'")->fetch_assoc()['n'];
+        $this->assertGreaterThanOrEqual(6, $borradores, 'Debe haber notas en borrador listas para publicar en 1 clic');
+        $this->assertGreaterThanOrEqual(12, $publicadas, 'Debe haber al menos 2 ofertas publicadas para el estudiante');
 
         // Verificar que ningún docente tiene choques de horario en ningún módulo
         $choques = (int) $db->query(
@@ -652,6 +691,7 @@ final class NotasUniorTest extends TestCase
             $panelDoc = $this->http('GET', '/docente', [], $jarDoc);
             $this->assertSame(200, $panelDoc['status']);
             $this->assertStringContainsString('sidebar-sublista', $panelDoc['body']);
+            $this->assertStringContainsString('nav-pill', $panelDoc['body']);
 
             $propia = $this->http('GET', '/docente/oferta?id=' . $ofertasDoc[0]['id'], [], $jarDoc);
             $this->assertSame(200, $propia['status'], "{$doc['codigo']} debe poder abrir su oferta");
@@ -696,6 +736,7 @@ final class NotasUniorTest extends TestCase
             $panelEst = $this->http('GET', '/mis-calificaciones', [], $jarEst);
             $this->assertSame(200, $panelEst['status']);
             $this->assertStringContainsString('sidebar-sublista', $panelEst['body']);
+            $this->assertStringContainsString('Final:', $panelEst['body']);
         }
     }
 

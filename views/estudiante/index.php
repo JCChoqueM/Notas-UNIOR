@@ -49,16 +49,35 @@
     </div>
 
     <h3 class="subtitulo">Calificaciones oficiales publicadas</h3>
+    <?php if (!empty($publicadas)): ?>
+        <div class="aviso-estado aviso-publicada">
+            <strong><?= count($publicadas) ?> materia(s) publicada(s):</strong> estas calificaciones ya fueron publicadas oficialmente por tus docentes.
+            <?php if (!empty($enCurso)): ?>
+                Tienes <strong><?= count($enCurso) ?></strong> materia(s) pendiente(s) de publicación más abajo.
+            <?php endif; ?>
+        </div>
+    <?php endif; ?>
+
     <?php if (empty($publicadas)): ?>
         <div class="estado-vacio">
             <h4>Sin calificaciones publicadas</h4>
-            <p>Las notas aparecerán aquí únicamente después de ser validadas y publicadas por Dirección de Carrera.</p>
+            <p>Las notas aparecerán aquí en cuanto tus docentes publiquen las calificaciones de cada módulo.</p>
         </div>
     <?php else: ?>
         <div class="lista-notas-estudiante">
             <?php foreach ($publicadas as $n):
-                $valor = (int) $n['valor'];
-                $aprobado = $valor >= NOTA_APROBACION;
+                $p1 = $n['parcial_1'] !== null ? (int) $n['parcial_1'] : null;
+                $p2 = $n['parcial_2'] !== null ? (int) $n['parcial_2'] : null;
+                $ef = $n['examen_final'] !== null ? (int) $n['examen_final'] : null;
+                $tresCompletas = $p1 !== null && $p2 !== null && $ef !== null && $n['valor'] !== null;
+                $valor = $tresCompletas ? (int) $n['valor'] : null;
+                $aprobado = $valor !== null && $valor >= NOTA_APROBACION;
+                $esAbandono = ($n['observacion'] ?? '') === 'Abandono';
+                $etiquetaRes = $tresCompletas
+                    ? \Model\Nota::etiquetaResultado($valor, $n['observacion'] ?? null)
+                    : 'En curso';
+                $acum = \Model\Nota::acumuladoParcial($p1, $p2, $ef);
+                $fueRectificada = $valor !== null && $n['valor_original'] !== null && (int) $n['valor_original'] !== $valor;
             ?>
                 <article class="tarjeta nota-card-est" id="materia-<?= (int) $n['inscripcion_id'] ?>">
                     <div class="nota-card-info">
@@ -72,18 +91,45 @@
                             <span><?= s($n['turno']) ?> (<?= s($n['aula']) ?>)</span>
                             <span>Docente: <?= s($n['docente_nombre'] ?? 'Por asignar') ?></span>
                         </p>
-                        <p class="nota-desglose">
-                            <span>1.er Parcial (<?= PESO_PARCIAL_1 ?>%): <strong><?= (int) $n['parcial_1'] ?></strong></span>
-                            <span>2.do Parcial (<?= PESO_PARCIAL_2 ?>%): <strong><?= (int) $n['parcial_2'] ?></strong></span>
-                            <span>Final (<?= PESO_EXAMEN_FINAL ?>%): <strong><?= (int) $n['examen_final'] ?></strong></span>
-                        </p>
-                        <small class="nota">Publicada: <?= s($n['publicada_en']) ?></small>
+                        <div class="nota-desglose">
+                            <span class="nota-comp">
+                                <small>1.er Parcial (<?= PESO_PARCIAL_1 ?>%)</small>
+                                <strong><?= $p1 !== null ? $p1 : 'Pend.' ?></strong>
+                            </span>
+                            <span class="nota-comp">
+                                <small>2.do Parcial (<?= PESO_PARCIAL_2 ?>%)</small>
+                                <strong><?= $p2 !== null ? $p2 : 'Pend.' ?></strong>
+                            </span>
+                            <span class="nota-comp">
+                                <small>Examen Final (<?= PESO_EXAMEN_FINAL ?>%)</small>
+                                <strong><?= $ef !== null ? $ef : 'Pend.' ?></strong>
+                            </span>
+                        </div>
+                        <small class="nota">
+                            Publicada: <?= s($n['publicada_en']) ?>
+                            <?php if ($fueRectificada): ?>
+                                · <span class="chip">Rectificada (original: <?= (int) $n['valor_original'] ?>)</span>
+                            <?php endif; ?>
+                        </small>
                     </div>
                     <div class="nota-card-valor">
-                        <span class="nota-numero <?= $aprobado ? 'aprobada' : 'reprobada' ?>"><?= $valor ?></span>
-                        <span class="est <?= $aprobado ? 'est-aprobada' : 'est-devuelta' ?>">
-                            <?= $aprobado ? 'Aprobado' : 'Reprobado' ?>
-                        </span>
+                        <?php if ($tresCompletas): ?>
+                            <div class="nota-final-bloque">
+                                <span class="nota-final-etiqueta">Nota Final</span>
+                                <span class="nota-numero <?= $aprobado ? 'aprobada' : 'reprobada' ?>"><?= $valor ?></span>
+                            </div>
+                            <span class="est <?= $esAbandono ? 'est-devuelta' : ($aprobado ? 'est-aprobada' : 'est-devuelta') ?>">
+                                <?= s($etiquetaRes) ?>
+                            </span>
+                        <?php else: ?>
+                            <div class="nota-final-bloque">
+                                <span class="nota-final-etiqueta">Acumulado (<?= (int) $acum['peso_evaluado'] ?>%)</span>
+                                <span class="nota-numero"><?= number_format($acum['puntos'], 1) ?></span>
+                            </div>
+                            <span class="est est-hecha">
+                                Parcial <?= (int) $acum['llenos'] ?>/3
+                            </span>
+                        <?php endif; ?>
                     </div>
                 </article>
             <?php endforeach; ?>
@@ -91,7 +137,7 @@
     <?php endif; ?>
 
     <?php if (!empty($enCurso)): ?>
-        <h3 class="subtitulo">Materias inscritas pendientes de publicación</h3>
+        <h3 class="subtitulo">Materias aún no publicadas</h3>
         <div class="tabla-responsive">
             <table class="tabla-datos">
                 <thead>
@@ -104,13 +150,19 @@
                     </tr>
                 </thead>
                 <tbody>
-                    <?php foreach ($enCurso as $c): ?>
+                    <?php foreach ($enCurso as $c):
+                        $enBorrador = ($c['estado_publicacion'] ?? '') === 'en_borrador';
+                    ?>
                         <tr id="materia-<?= (int) $c['inscripcion_id'] ?>">
                             <td data-label="Módulo"><?= s($c['gestion']) ?> · Mód. <?= (int) $c['modulo_numero'] ?></td>
                             <td data-label="Materia"><?= s($c['materia_nombre']) ?></td>
                             <td data-label="Turno"><?= s($c['turno']) ?> (<?= s($c['aula']) ?>)</td>
                             <td data-label="Docente"><?= s($c['docente_nombre'] ?? 'Por asignar') ?></td>
-                            <td data-label="Estado"><span class="est est-pendiente">En proceso de validación</span></td>
+                            <td data-label="Estado">
+                                <span class="est <?= $enBorrador ? 'est-hecha' : 'est-pendiente' ?>">
+                                    <?= $enBorrador ? 'Borrador del docente (sin publicar)' : 'Aún sin notas publicadas' ?>
+                                </span>
+                            </td>
                         </tr>
                     <?php endforeach; ?>
                 </tbody>

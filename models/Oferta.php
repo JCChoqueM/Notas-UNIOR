@@ -7,7 +7,7 @@ class Oferta extends ActiveRecord
     protected static $tabla = 'ofertas';
     protected static $columnasDB = [
         'id', 'materia_id', 'modulo_id', 'docente_id',
-        'turno', 'hora_inicio', 'hora_fin', 'aula', 'fecha_cierre'
+        'turno', 'hora_inicio', 'hora_fin', 'aula', 'fecha_cierre', 'entregada_en'
     ];
 
     public $id = null;
@@ -19,6 +19,7 @@ class Oferta extends ActiveRecord
     public $hora_fin = '';
     public $aula = '';
     public $fecha_cierre = '';
+    public $entregada_en = null;
 
     public function __construct($args = [])
     {
@@ -31,6 +32,40 @@ class Oferta extends ActiveRecord
         $this->hora_fin = self::normalizarHora((string) ($args['hora_fin'] ?? ''));
         $this->aula = trim((string) ($args['aula'] ?? ''));
         $this->fecha_cierre = trim((string) ($args['fecha_cierre'] ?? ''));
+        $this->entregada_en = $args['entregada_en'] ?? null;
+    }
+
+    /** Calcula si el docente aún puede editar directamente (antes de entregar o dentro de 1 semana). */
+    public static function estadoEdicionDocente(?string $entregadaEn): array
+    {
+        if (!$entregadaEn) {
+            return [
+                'entregada' => false,
+                'puede_editar' => true,
+                'dias_restantes' => null,
+                'vence_en' => null,
+            ];
+        }
+        try {
+            $entrega = new \DateTimeImmutable($entregadaEn);
+            $vence = $entrega->modify('+' . DIAS_EDICION_DOCENTE . ' days');
+            $ahora = new \DateTimeImmutable('now');
+            $puede = $ahora <= $vence;
+            $diasRestantes = $puede ? max(1, (int) ceil(($vence->getTimestamp() - $ahora->getTimestamp()) / 86400)) : 0;
+            return [
+                'entregada' => true,
+                'puede_editar' => $puede,
+                'dias_restantes' => $diasRestantes,
+                'vence_en' => $vence->format('Y-m-d H:i'),
+            ];
+        } catch (\Throwable) {
+            return [
+                'entregada' => true,
+                'puede_editar' => false,
+                'dias_restantes' => 0,
+                'vence_en' => null,
+            ];
+        }
     }
 
     private static function normalizarHora(string $hora): string

@@ -42,7 +42,11 @@
                 <tr><td colspan="11">No hay calificaciones publicadas.</td></tr>
             <?php else: ?>
                 <?php foreach ($publicadas as $n):
-                    $val = (int) $n['valor'];
+                    $p1 = $n['parcial_1'] !== null ? (int) $n['parcial_1'] : null;
+                    $p2 = $n['parcial_2'] !== null ? (int) $n['parcial_2'] : null;
+                    $ef = $n['examen_final'] !== null ? (int) $n['examen_final'] : null;
+                    $val = $n['valor'] !== null ? (int) $n['valor'] : null;
+                    $llenos = \Model\Nota::contarComponentes($p1, $p2, $ef);
                 ?>
                     <tr>
                         <td><?= s($n['gestion']) ?></td>
@@ -50,11 +54,11 @@
                         <td><?= (int) $n['semestre'] ?>.º</td>
                         <td><?= s($n['materia_nombre']) ?></td>
                         <td><?= s($n['docente_nombre'] ?? 'Por asignar') ?></td>
-                        <td><?= (int) $n['parcial_1'] ?></td>
-                        <td><?= (int) $n['parcial_2'] ?></td>
-                        <td><?= (int) $n['examen_final'] ?></td>
-                        <td><strong><?= $val ?></strong></td>
-                        <td><?= $val >= NOTA_APROBACION ? 'Aprobado' : 'Reprobado' ?></td>
+                        <td><?= $p1 !== null ? $p1 : '—' ?></td>
+                        <td><?= $p2 !== null ? $p2 : '—' ?></td>
+                        <td><?= $ef !== null ? $ef : '—' ?></td>
+                        <td><strong><?= $val !== null ? $val : '—' ?></strong></td>
+                        <td><?= $val !== null ? s(\Model\Nota::etiquetaResultado($val, $n['observacion'] ?? null)) : "En curso ({$llenos}/3)" ?></td>
                         <td><?= s($n['publicada_en']) ?></td>
                     </tr>
                 <?php endforeach; ?>

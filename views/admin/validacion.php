@@ -32,13 +32,8 @@
         </form>
     </div>
 
-    <h3 class="subtitulo">Bandeja de validación (enviadas por docentes)</h3>
-    <?php if (empty($gruposEnviadas)): ?>
-        <div class="estado-vacio">
-            <h4>Sin notas pendientes de validación</h4>
-            <p>Las calificaciones enviadas por docentes aparecerán aquí para ser validadas y publicadas u observadas.</p>
-        </div>
-    <?php else: ?>
+    <?php if (!empty($gruposEnviadas)): ?>
+        <h3 class="subtitulo">Pendientes de validación</h3>
         <?php foreach ($gruposEnviadas as $g): ?>
             <section class="tarjeta grupo-validacion">
                 <header>

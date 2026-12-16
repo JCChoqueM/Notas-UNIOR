@@ -6,7 +6,7 @@ Estado: **plan, sin programar**. Fuente de requisitos: el perfil de Julio Cesar 
 
 - Módulos: usuarios y roles, registro de notas por materia y módulo, consulta del estudiante y reportes.
 - Roles: estudiante, docente y administrativo. Contraseñas con hash, cierre de sesión y cada estudiante ve solo sus notas.
-- Flujo: el docente carga, se valida rango e inscripción, el administrativo valida y recién entonces se publica.
+- Flujo: el docente carga en borrador (1.er parcial 35%, 2.do parcial 35% y examen final 30%), se valida rango e inscripción y el docente publica directamente (los cuadros vacíos al publicar se consideran abandono con nota 0); Coordinación realiza rectificaciones posteriores con motivo y auditoría.
 - Rectificación: solo usuario autorizado, con motivo, usuario, fecha, valor anterior y nuevo, sin borrar el original.
 - Tecnología: PHP con MVC propio, MySQL, Sass, Vite y Docker. Adaptable a teléfono.
 - Aceptación: 100 % de pruebas críticas y de control de acceso, al menos 90 % del total, SUS de 68 o más.
@@ -19,7 +19,7 @@ Estado: **plan, sin programar**. Fuente de requisitos: el perfil de Julio Cesar 
 | D1 | Framework | **Decidido: se mantiene el MVC propio de SchoolTask. Sin Laravel.** |
 | D2 | Escala de notas | Entero de 0 a 100, aprobado con 51. **El perfil no lo define.** En configuración. |
 | D3 | Qué nota se registra | Tres componentes ponderados por materia y módulo: 1.er parcial (35%), 2.do parcial (35%) y examen final (30%), calculando la nota final entera (0–100). |
-| D4 | Quién valida y rectifica | Rol administrativo. |
+| D4 | Quién publica y rectifica | El docente publica directamente sus actas; el administrativo (Coordinación) realiza rectificaciones posteriores con motivo y auditoría. |
 | D5 | Acceso | Correo o código de estudiante. Sin registro público: las cuentas las crea el administrativo. |
 | D6 | Correo SMTP | No obligatorio. El administrativo restablece contraseñas y se obliga a cambiarlas al entrar. |
 | D7 | Datos de demostración | Personas ficticias (2 docentes y 6 estudiantes de 8.º semestre, más 1 administrativo); materias, turnos y fechas reales de 8.º semestre del Anexo G para demostración ágil, con botón de reinicio en panel administrativo. |
@@ -68,8 +68,8 @@ Estados de la nota:
 ## 5. Pantallas
 
 - **Estudiante:** mis calificaciones (filtro por gestión y módulo), historial imprimible, perfil.
-- **Docente:** mis materias, lista de inscritos con carga de notas, enviar a validación, ver observaciones.
-- **Administrativo:** usuarios, materias, módulos y ofertas, inscripciones (manual y CSV), bandeja de validación, rectificaciones, reportes.
+- **Docente:** mis materias, lista de inscritos con carga de notas (1P/2P/EF), publicación directa (marcando vacíos como abandono con 0) y retroalimentación en tarjetas y barra lateral.
+- **Administrativo:** usuarios, materias, módulos y ofertas, inscripciones (manual y CSV), rectificaciones y auditoría, reportes.
 - **Reportes** (CSV y vista para imprimir; el perfil no los especifica, confirmar con la carrera):
   1. Acta por materia y módulo.
   2. Historial por estudiante.

@@ -14,10 +14,10 @@ class Nota extends ActiveRecord
 
     public $id = null;
     public $inscripcion_id = 0;
-    public $parcial_1 = 0;
-    public $parcial_2 = 0;
-    public $examen_final = 0;
-    public $valor = 0;
+    public $parcial_1 = null;
+    public $parcial_2 = null;
+    public $examen_final = null;
+    public $valor = null;
     public $valor_original = null;
     public $estado = 'borrador';
     public $observacion = null;
@@ -32,12 +32,16 @@ class Nota extends ActiveRecord
     {
         $this->id = isset($args['id']) ? (int) $args['id'] : null;
         $this->inscripcion_id = isset($args['inscripcion_id']) ? (int) $args['inscripcion_id'] : 0;
-        $this->parcial_1 = isset($args['parcial_1']) ? (int) $args['parcial_1'] : 0;
-        $this->parcial_2 = isset($args['parcial_2']) ? (int) $args['parcial_2'] : 0;
-        $this->examen_final = isset($args['examen_final']) ? (int) $args['examen_final'] : 0;
-        $this->valor = isset($args['valor'])
-            ? (int) $args['valor']
-            : self::calcularFinal($this->parcial_1, $this->parcial_2, $this->examen_final);
+        $this->parcial_1 = isset($args['parcial_1']) && $args['parcial_1'] !== '' ? (int) $args['parcial_1'] : null;
+        $this->parcial_2 = isset($args['parcial_2']) && $args['parcial_2'] !== '' ? (int) $args['parcial_2'] : null;
+        $this->examen_final = isset($args['examen_final']) && $args['examen_final'] !== '' ? (int) $args['examen_final'] : null;
+        if (isset($args['valor']) && $args['valor'] !== '') {
+            $this->valor = (int) $args['valor'];
+        } elseif ($this->parcial_1 !== null && $this->parcial_2 !== null && $this->examen_final !== null) {
+            $this->valor = self::calcularFinal($this->parcial_1, $this->parcial_2, $this->examen_final);
+        } else {
+            $this->valor = null;
+        }
         $this->valor_original = isset($args['valor_original']) && $args['valor_original'] !== '' ? (int) $args['valor_original'] : null;
         $this->estado = $args['estado'] ?? 'borrador';
         $this->observacion = isset($args['observacion']) && trim((string) $args['observacion']) !== '' ? trim((string) $args['observacion']) : null;
@@ -53,6 +57,18 @@ class Nota extends ActiveRecord
     public static function calcularFinal(int $p1, int $p2, int $ef): int
     {
         return (int) round(($p1 * PESO_PARCIAL_1 + $p2 * PESO_PARCIAL_2 + $ef * PESO_EXAMEN_FINAL) / 100);
+    }
+
+    /** Devuelve la etiqueta de resultado considerando abandono (nota 0 sin registrar al enviar). */
+    public static function etiquetaResultado(?int $valor, ?string $observacion = null, string $siNull = 'Pendiente'): string
+    {
+        if ($valor === null) {
+            return $siNull;
+        }
+        if (trim((string) $observacion) === 'Abandono') {
+            return 'Abandono';
+        }
+        return $valor >= NOTA_APROBACION ? 'Aprobado' : 'Reprobado';
     }
 
     /** Valida que el valor sea un entero entre NOTA_MIN (0) y NOTA_MAX (100). */
@@ -72,8 +88,53 @@ class Nota extends ActiveRecord
         return ($valor >= NOTA_MIN && $valor <= NOTA_MAX) ? $valor : null;
     }
 
+    /** Parsea un componente opcional (vacío => null; con dato => entero 0..100). */
+    public static function parsearComponenteOpcional(mixed $crudo): array
+    {
+        if ($crudo === null) {
+            return ['ok' => true, 'valor' => null];
+        }
+        if (!is_int($crudo) && trim((string) $crudo) === '') {
+            return ['ok' => true, 'valor' => null];
+        }
+        $v = self::parsearValor($crudo);
+        return $v === null ? ['ok' => false, 'valor' => null] : ['ok' => true, 'valor' => $v];
+    }
+
+    /** Cuenta cuántos de los 3 componentes están llenados (0..3). */
+    public static function contarComponentes(?int $p1, ?int $p2, ?int $ef): int
+    {
+        return ($p1 !== null ? 1 : 0) + ($p2 !== null ? 1 : 0) + ($ef !== null ? 1 : 0);
+    }
+
+    /** Calcula el avance ponderado acumulado con los parciales cargados hasta el momento. */
+    public static function acumuladoParcial(?int $p1, ?int $p2, ?int $ef): array
+    {
+        $llenos = self::contarComponentes($p1, $p2, $ef);
+        $puntos = 0.0;
+        $peso = 0;
+        if ($p1 !== null) {
+            $puntos += ($p1 * PESO_PARCIAL_1) / 100;
+            $peso += PESO_PARCIAL_1;
+        }
+        if ($p2 !== null) {
+            $puntos += ($p2 * PESO_PARCIAL_2) / 100;
+            $peso += PESO_PARCIAL_2;
+        }
+        if ($ef !== null) {
+            $puntos += ($ef * PESO_EXAMEN_FINAL) / 100;
+            $peso += PESO_EXAMEN_FINAL;
+        }
+        return [
+            'llenos' => $llenos,
+            'puntos' => round($puntos, 1),
+            'peso_evaluado' => $peso,
+        ];
+    }
+
     /**
-     * Guarda o actualiza una calificación (1P 35%, 2P 35%, Final 30%) en estado borrador u observada.
+     * Guarda o actualiza una calificación (permite cargar 1, 2 o 3 parciales; calcula Final solo al tener los 3).
+     * También permite edición directa por el docente si aún no entregó el acta o está dentro de 1 semana.
      */
     public static function guardarBorrador(
         int $inscripcionId,
@@ -82,19 +143,30 @@ class Nota extends ActiveRecord
         mixed $efCrudo,
         int $docenteId
     ): array {
-        $p1 = self::parsearValor($p1Crudo);
-        $p2 = self::parsearValor($p2Crudo);
-        $ef = self::parsearValor($efCrudo);
-        if ($p1 === null || $p2 === null || $ef === null) {
+        $rp1 = self::parsearComponenteOpcional($p1Crudo);
+        $rp2 = self::parsearComponenteOpcional($p2Crudo);
+        $ref = self::parsearComponenteOpcional($efCrudo);
+        if (!$rp1['ok'] || !$rp2['ok'] || !$ref['ok']) {
             return [
                 'ok' => false,
                 'codigo' => 400,
-                'mensaje' => '1.er parcial, 2.do parcial y examen final deben ser enteros entre ' . NOTA_MIN . ' y ' . NOTA_MAX . '.',
+                'mensaje' => 'Cada calificación ingresada debe ser un entero entre ' . NOTA_MIN . ' y ' . NOTA_MAX . '.',
             ];
         }
-        $valor = self::calcularFinal($p1, $p2, $ef);
+        $p1 = $rp1['valor'];
+        $p2 = $rp2['valor'];
+        $ef = $ref['valor'];
+        $llenos = self::contarComponentes($p1, $p2, $ef);
+        if ($llenos === 0) {
+            return [
+                'ok' => false,
+                'codigo' => 400,
+                'mensaje' => 'Ingresa al menos una calificación (1.er parcial, 2.do parcial o examen final).',
+            ];
+        }
+        $valor = $llenos === 3 ? self::calcularFinal($p1, $p2, $ef) : null;
 
-        $sql = "SELECT i.id AS inscripcion_id, o.id AS oferta_id, o.docente_id
+        $sql = "SELECT i.id AS inscripcion_id, o.id AS oferta_id, o.docente_id, o.entregada_en
                 FROM inscripciones i
                 JOIN ofertas o ON o.id = i.oferta_id
                 WHERE i.id = " . (int) $inscripcionId . " LIMIT 1";
@@ -110,29 +182,53 @@ class Nota extends ActiveRecord
             return ['ok' => false, 'codigo' => 403, 'mensaje' => 'No estás asignado a esta materia.'];
         }
 
+        $edicion = Oferta::estadoEdicionDocente($info['entregada_en'] ?? null);
+        if (!$edicion['puede_editar']) {
+            return [
+                'ok' => false,
+                'codigo' => 403,
+                'mensaje' => 'El plazo de 1 semana posterior a la entrega ha vencido. Solicita el cambio a Coordinación.',
+            ];
+        }
+        if ($edicion['entregada'] && $llenos < 3) {
+            return [
+                'ok' => false,
+                'codigo' => 400,
+                'mensaje' => 'El acta ya fue entregada: los tres componentes deben quedar completos (usa 0 si no asistió).',
+            ];
+        }
+
         self::beginTransaction();
         try {
             $existente = self::where('inscripcion_id', $inscripcionId);
             if ($existente) {
-                if (!in_array($existente->estado, ['borrador', 'observada'], true)) {
+                $yaPublicada = $existente->estado === 'publicada';
+                if (!in_array($existente->estado, ['borrador', 'observada', 'publicada'], true)) {
                     self::rollback();
                     return [
                         'ok' => false,
                         'codigo' => 409,
-                        'mensaje' => 'Solo se pueden editar notas en borrador u observadas.',
+                        'mensaje' => 'Estado de calificación no editable.',
                     ];
                 }
-                $anterior = (int) $existente->valor;
+                $anterior = $existente->valor !== null ? (int) $existente->valor : null;
                 $existente->parcial_1 = $p1;
                 $existente->parcial_2 = $p2;
                 $existente->examen_final = $ef;
                 $existente->valor = $valor;
                 $existente->cargada_por = $docenteId;
+                if ($yaPublicada && $existente->observacion === 'Abandono' && (($p1 ?? 0) > 0 || ($p2 ?? 0) > 0 || ($ef ?? 0) > 0)) {
+                    $existente->observacion = null;
+                }
                 $existente->actualizada_en = date('Y-m-d H:i:s');
                 if (!$existente->actualizar()) {
                     throw new \RuntimeException('No se pudo actualizar la nota.');
                 }
-                AuditoriaNota::registrar((int) $existente->id, $docenteId, 'cargar', $anterior, $valor);
+                $accionAud = $yaPublicada ? 'editar_en_plazo' : 'cargar';
+                $motivoAud = $yaPublicada
+                    ? ($edicion['entregada'] ? 'Edición docente dentro de la semana de entrega' : 'Actualización de nota parcial publicada')
+                    : null;
+                AuditoriaNota::registrar((int) $existente->id, $docenteId, $accionAud, $anterior, $valor, $motivoAud);
                 $nota = $existente;
             } else {
                 $nota = new self([
@@ -153,17 +249,21 @@ class Nota extends ActiveRecord
             }
 
             self::commit();
+            $msg = $valor !== null
+                ? "Calificación guardada (Final: {$valor})."
+                : "Nota parcial guardada ({$llenos}/3 evaluaciones cargadas).";
             return [
                 'ok' => true,
                 'codigo' => 200,
-                'mensaje' => "Nota guardada (Final: {$valor}).",
+                'mensaje' => $msg,
                 'nota' => [
                     'id' => (int) $nota->id,
                     'inscripcion_id' => (int) $nota->inscripcion_id,
-                    'parcial_1' => (int) $nota->parcial_1,
-                    'parcial_2' => (int) $nota->parcial_2,
-                    'examen_final' => (int) $nota->examen_final,
-                    'valor' => (int) $nota->valor,
+                    'parcial_1' => $nota->parcial_1,
+                    'parcial_2' => $nota->parcial_2,
+                    'examen_final' => $nota->examen_final,
+                    'valor' => $nota->valor,
+                    'componentes_llenos' => $llenos,
                     'estado' => $nota->estado,
                 ],
             ];
@@ -171,6 +271,274 @@ class Nota extends ActiveRecord
             self::rollback();
             return ['ok' => false, 'codigo' => 500, 'mensaje' => 'No se pudo guardar la nota.'];
         }
+    }
+
+    /**
+     * Publica progresivamente las notas cargadas (1/3, 2/3 o 3/3) sin exigir que todas estén llenas ni cerrar el acta.
+     */
+    public static function publicarParcialesPorDocente(int $ofertaId, int $docenteId): array
+    {
+        $oferta = Oferta::find($ofertaId);
+        if (!$oferta) {
+            return ['ok' => false, 'codigo' => 404, 'mensaje' => 'Oferta no encontrada.'];
+        }
+        if ((int) ($oferta->docente_id ?? 0) !== $docenteId) {
+            return ['ok' => false, 'codigo' => 403, 'mensaje' => 'No tienes permiso sobre esta oferta.'];
+        }
+        $edicion = Oferta::estadoEdicionDocente($oferta->entregada_en ?? null);
+        if (!$edicion['puede_editar']) {
+            return [
+                'ok' => false,
+                'codigo' => 403,
+                'mensaje' => 'El plazo de 1 semana posterior a la entrega ha vencido. Solicita los cambios a Coordinación.',
+            ];
+        }
+
+        $notas = self::SQL(
+            "SELECT n.*
+             FROM notas n
+             JOIN inscripciones i ON i.id = n.inscripcion_id
+             WHERE i.oferta_id = {$ofertaId}
+               AND n.estado IN ('borrador', 'observada', 'enviada')
+               AND (n.parcial_1 IS NOT NULL OR n.parcial_2 IS NOT NULL OR n.examen_final IS NOT NULL)"
+        );
+        if (empty($notas)) {
+            return ['ok' => false, 'codigo' => 400, 'mensaje' => 'No hay notas nuevas en borrador para publicar.'];
+        }
+
+        $ahora = date('Y-m-d H:i:s');
+        $parciales = 0;
+        $completas = 0;
+        self::beginTransaction();
+        try {
+            foreach ($notas as $n) {
+                $llenos = self::contarComponentes($n->parcial_1, $n->parcial_2, $n->examen_final);
+                $n->valor = $llenos === 3 ? self::calcularFinal((int) $n->parcial_1, (int) $n->parcial_2, (int) $n->examen_final) : null;
+                if ($n->valor !== null && $n->valor_original === null) {
+                    $n->valor_original = (int) $n->valor;
+                }
+                if ($n->enviada_en === null) {
+                    $n->enviada_en = $ahora;
+                }
+                $n->estado = 'publicada';
+                $n->observacion = null;
+                $n->validada_por = $docenteId;
+                if ($n->publicada_en === null) {
+                    $n->publicada_en = $ahora;
+                }
+                $n->actualizada_en = $ahora;
+                if (!$n->actualizar()) {
+                    throw new \RuntimeException('Error al publicar nota.');
+                }
+                $motivo = $llenos < 3 ? "Publicación parcial ({$llenos}/3)" : null;
+                AuditoriaNota::registrar((int) $n->id, $docenteId, 'validar_publicar', $n->valor, $n->valor, $motivo);
+                if ($llenos === 3) {
+                    $completas++;
+                } else {
+                    $parciales++;
+                }
+            }
+            self::commit();
+            $total = count($notas);
+            $detalle = [];
+            if ($completas > 0) {
+                $detalle[] = "{$completas} con Nota Final";
+            }
+            if ($parciales > 0) {
+                $detalle[] = "{$parciales} como nota parcial";
+            }
+            return [
+                'ok' => true,
+                'codigo' => 200,
+                'mensaje' => "{$total} calificación(es) publicada(s) (" . implode(', ', $detalle) . ').',
+                'cantidad' => $total,
+            ];
+        } catch (\Throwable $e) {
+            self::rollback();
+            return ['ok' => false, 'codigo' => 500, 'mensaje' => 'No se pudieron publicar las calificaciones.'];
+        }
+    }
+
+    /**
+     * Entrega el acta final de la oferta:
+     * - Si las 3 notas están vacías => Abandono (0/0/0 -> Final 0).
+     * - Si dio 1 o 2 evaluaciones y faltan las otras => completa las faltantes con 0 y calcula Nota Final.
+     * - Inicia la ventana de 1 semana (7 días) para edición directa del docente.
+     */
+    public static function entregarActaPorDocente(int $ofertaId, int $docenteId, array $abandonoInscripcionIds = []): array
+    {
+        $oferta = Oferta::find($ofertaId);
+        if (!$oferta) {
+            return ['ok' => false, 'codigo' => 404, 'mensaje' => 'Oferta no encontrada.'];
+        }
+        if ((int) ($oferta->docente_id ?? 0) !== $docenteId) {
+            return ['ok' => false, 'codigo' => 403, 'mensaje' => 'No tienes permiso sobre esta oferta.'];
+        }
+        $edicion = Oferta::estadoEdicionDocente($oferta->entregada_en ?? null);
+        if (!$edicion['puede_editar']) {
+            return [
+                'ok' => false,
+                'codigo' => 403,
+                'mensaje' => 'El plazo de 1 semana posterior a la entrega ha vencido. Solicita los cambios a Coordinación.',
+            ];
+        }
+
+        $resIns = self::$db->query(
+            "SELECT i.id AS inscripcion_id, n.id AS nota_id
+             FROM inscripciones i
+             LEFT JOIN notas n ON n.inscripcion_id = i.id
+             WHERE i.oferta_id = {$ofertaId}
+             ORDER BY i.id ASC"
+        );
+        $filas = [];
+        if ($resIns) {
+            while ($f = $resIns->fetch_assoc()) {
+                $filas[] = $f;
+            }
+            $resIns->free();
+        }
+        if (empty($filas)) {
+            return ['ok' => false, 'codigo' => 400, 'mensaje' => 'No hay estudiantes inscritos en esta oferta.'];
+        }
+
+        $abandonoSet = array_flip(array_map('intval', $abandonoInscripcionIds));
+        $ahora = date('Y-m-d H:i:s');
+        $finalizadas = 0;
+        $abandonos = 0;
+        $completadasConCero = 0;
+
+        self::beginTransaction();
+        try {
+            foreach ($filas as $f) {
+                $insId = (int) $f['inscripcion_id'];
+                $notaId = $f['nota_id'] !== null ? (int) $f['nota_id'] : null;
+
+                if ($notaId !== null) {
+                    $n = self::find($notaId);
+                    if (!$n) {
+                        continue;
+                    }
+                    $sinDatos = isset($abandonoSet[$insId])
+                        || ($n->parcial_1 === null && $n->parcial_2 === null && $n->examen_final === null);
+
+                    if ($sinDatos) {
+                        $anterior = $n->valor !== null ? (int) $n->valor : null;
+                        $n->parcial_1 = 0;
+                        $n->parcial_2 = 0;
+                        $n->examen_final = 0;
+                        $n->valor = 0;
+                        if ($n->valor_original === null) {
+                            $n->valor_original = 0;
+                        }
+                        if ($n->enviada_en === null) {
+                            $n->enviada_en = $ahora;
+                        }
+                        $n->estado = 'publicada';
+                        $n->observacion = 'Abandono';
+                        $n->validada_por = $docenteId;
+                        if ($n->publicada_en === null) {
+                            $n->publicada_en = $ahora;
+                        }
+                        $n->actualizada_en = $ahora;
+                        if (!$n->actualizar()) {
+                            throw new \RuntimeException('Error al registrar abandono.');
+                        }
+                        AuditoriaNota::registrar((int) $n->id, $docenteId, 'validar_publicar', $anterior, 0, 'Abandono (sin notas al entregar acta)');
+                        $abandonos++;
+                        $finalizadas++;
+                    } else {
+                        $incompleta = $n->parcial_1 === null || $n->parcial_2 === null || $n->examen_final === null;
+                        $anterior = $n->valor !== null ? (int) $n->valor : null;
+                        $necesitaUpdate = $incompleta || $n->estado !== 'publicada' || $n->valor === null;
+                        if ($incompleta) {
+                            $n->parcial_1 = $n->parcial_1 ?? 0;
+                            $n->parcial_2 = $n->parcial_2 ?? 0;
+                            $n->examen_final = $n->examen_final ?? 0;
+                            $completadasConCero++;
+                        }
+                        $n->valor = self::calcularFinal((int) $n->parcial_1, (int) $n->parcial_2, (int) $n->examen_final);
+                        if ($n->valor_original === null) {
+                            $n->valor_original = (int) $n->valor;
+                        }
+                        if ($n->enviada_en === null) {
+                            $n->enviada_en = $ahora;
+                        }
+                        $n->estado = 'publicada';
+                        if ($n->observacion !== 'Abandono') {
+                            $n->observacion = null;
+                        }
+                        $n->validada_por = $docenteId;
+                        if ($n->publicada_en === null) {
+                            $n->publicada_en = $ahora;
+                        }
+                        $n->actualizada_en = $ahora;
+                        if ($necesitaUpdate) {
+                            if (!$n->actualizar()) {
+                                throw new \RuntimeException('Error al finalizar acta.');
+                            }
+                            $motivo = $incompleta ? 'Cierre de acta (0 en evaluaciones sin asistir)' : null;
+                            AuditoriaNota::registrar((int) $n->id, $docenteId, 'validar_publicar', $anterior, (int) $n->valor, $motivo);
+                        }
+                        $finalizadas++;
+                    }
+                } else {
+                    $n = new self([
+                        'inscripcion_id' => $insId,
+                        'parcial_1' => 0,
+                        'parcial_2' => 0,
+                        'examen_final' => 0,
+                        'valor' => 0,
+                        'valor_original' => 0,
+                        'estado' => 'publicada',
+                        'observacion' => 'Abandono',
+                        'cargada_por' => $docenteId,
+                        'enviada_en' => $ahora,
+                        'validada_por' => $docenteId,
+                        'publicada_en' => $ahora,
+                        'actualizada_en' => $ahora,
+                    ]);
+                    $r = $n->crear();
+                    if (empty($r['resultado'])) {
+                        throw new \RuntimeException('Error al registrar abandono.');
+                    }
+                    $n->id = (int) $r['id'];
+                    AuditoriaNota::registrar((int) $n->id, $docenteId, 'validar_publicar', null, 0, 'Abandono (sin notas al entregar acta)');
+                    $abandonos++;
+                    $finalizadas++;
+                }
+            }
+
+            if ($oferta->entregada_en === null) {
+                self::$db->query("UPDATE ofertas SET entregada_en = '{$ahora}' WHERE id = {$ofertaId}");
+            }
+
+            self::commit();
+            $extras = [];
+            if ($abandonos > 0) {
+                $extras[] = "{$abandonos} por abandono (0)";
+            }
+            if ($completadasConCero > 0) {
+                $extras[] = "{$completadasConCero} completada(s) con 0 en evaluaciones sin asistir";
+            }
+            $sufijo = $extras ? ' (' . implode(', ', $extras) . ')' : '';
+            return [
+                'ok' => true,
+                'codigo' => 200,
+                'mensaje' => "Acta entregada: {$finalizadas} calificación(es) finalizada(s){$sufijo}. Tienes " . DIAS_EDICION_DOCENTE . ' días para editar directamente.',
+                'cantidad' => $finalizadas,
+                'abandonos' => $abandonos,
+                'completadas_cero' => $completadasConCero,
+            ];
+        } catch (\Throwable $e) {
+            self::rollback();
+            return ['ok' => false, 'codigo' => 500, 'mensaje' => 'No se pudo entregar el acta.'];
+        }
+    }
+
+    /** Compatibilidad: entrega y finaliza el acta completa de una oferta. */
+    public static function publicarPorDocente(int $ofertaId, int $docenteId, array $abandonoInscripcionIds = []): array
+    {
+        return self::entregarActaPorDocente($ofertaId, $docenteId, $abandonoInscripcionIds);
     }
 
     /**
@@ -398,19 +766,19 @@ class Nota extends ActiveRecord
                 return ['ok' => false, 'codigo' => 409, 'mensaje' => 'Solo se rectifican notas ya publicadas.'];
             }
 
-            $valorAnterior = (int) $nota->valor;
+            $valorAnterior = $nota->valor !== null ? (int) $nota->valor : null;
             $cambioParcial = $usaParciales && (
-                (int) $nota->parcial_1 !== $p1 ||
-                (int) $nota->parcial_2 !== $p2 ||
-                (int) $nota->examen_final !== $ef
+                $nota->parcial_1 === null || (int) $nota->parcial_1 !== $p1 ||
+                $nota->parcial_2 === null || (int) $nota->parcial_2 !== $p2 ||
+                $nota->examen_final === null || (int) $nota->examen_final !== $ef
             );
-            if ($valorAnterior === $nuevoValor && !$cambioParcial) {
+            if ($valorAnterior !== null && $valorAnterior === $nuevoValor && !$cambioParcial) {
                 self::rollback();
                 return ['ok' => false, 'codigo' => 400, 'mensaje' => 'El nuevo valor coincide con la calificación actual.'];
             }
 
             if ($nota->valor_original === null) {
-                $nota->valor_original = $valorAnterior;
+                $nota->valor_original = $valorAnterior ?? $nuevoValor;
             }
             if ($usaParciales) {
                 $nota->parcial_1 = $p1;
@@ -418,6 +786,9 @@ class Nota extends ActiveRecord
                 $nota->examen_final = $ef;
             }
             $nota->valor = $nuevoValor;
+            if ($nota->observacion === 'Abandono') {
+                $nota->observacion = null;
+            }
             $nota->actualizada_en = date('Y-m-d H:i:s');
             if (!$nota->actualizar()) {
                 throw new \RuntimeException('No se pudo actualizar la nota.');
@@ -427,10 +798,11 @@ class Nota extends ActiveRecord
             }
 
             self::commit();
+            $msgAnterior = $valorAnterior !== null ? (string) $valorAnterior : 'Parcial';
             return [
                 'ok' => true,
                 'codigo' => 200,
-                'mensaje' => "Calificación rectificada de {$valorAnterior} a {$nuevoValor}.",
+                'mensaje' => "Calificación rectificada de {$msgAnterior} a {$nuevoValor}.",
                 'valor_anterior' => $valorAnterior,
                 'valor_nuevo' => $nuevoValor,
                 'valor_original' => (int) $nota->valor_original,
@@ -459,7 +831,7 @@ class Nota extends ActiveRecord
         $where = implode(' AND ', $filtros);
 
         $sql = "SELECT n.id AS nota_id, n.inscripcion_id, n.parcial_1, n.parcial_2, n.examen_final,
-                       n.valor, n.valor_original, n.estado,
+                       n.valor, n.valor_original, n.estado, n.observacion,
                        n.publicada_en, n.primera_vista_en,
                        m.nombre AS materia_nombre, m.semestre, m.color AS materia_color,
                        mo.id AS modulo_id, mo.gestion, mo.numero AS modulo_numero,
@@ -503,9 +875,10 @@ class Nota extends ActiveRecord
 
         $sql = "SELECT i.id AS inscripcion_id,
                        m.nombre AS materia_nombre, m.semestre, m.color AS materia_color,
-                       mo.gestion, mo.numero AS modulo_numero,
+                       mo.id AS modulo_id, mo.gestion, mo.numero AS modulo_numero,
                        o.turno, o.aula,
-                       doc.nombre AS docente_nombre
+                       doc.nombre AS docente_nombre,
+                       (CASE WHEN n.id IS NULL THEN 'sin_cargar' ELSE 'en_borrador' END) AS estado_publicacion
                 FROM inscripciones i
                 LEFT JOIN notas n ON n.inscripcion_id = i.id
                 JOIN ofertas o ON o.id = i.oferta_id
@@ -546,7 +919,7 @@ class Nota extends ActiveRecord
         $insId = (int) $inscripcionId;
         $estId = (int) $estudianteId;
         $sql = "SELECT n.id AS nota_id, n.inscripcion_id, n.parcial_1, n.parcial_2, n.examen_final,
-                       n.valor, n.estado, n.publicada_en,
+                       n.valor, n.estado, n.observacion, n.publicada_en,
                        m.nombre AS materia_nombre, mo.gestion, mo.numero AS modulo_numero
                 FROM inscripciones i
                 JOIN notas n ON n.inscripcion_id = i.id
@@ -611,11 +984,11 @@ class Nota extends ActiveRecord
         $where = implode(' AND ', $filtros);
 
         $sql = "SELECT n.id AS nota_id, n.parcial_1, n.parcial_2, n.examen_final,
-                       n.valor, n.valor_original, n.publicada_en,
+                       n.valor, n.valor_original, n.observacion, n.publicada_en,
                        est.nombre AS estudiante_nombre, est.codigo AS estudiante_codigo,
                        m.nombre AS materia_nombre, m.semestre,
                        mo.gestion, mo.numero AS modulo_numero,
-                       o.id AS oferta_id,
+                       o.id AS oferta_id, o.entregada_en,
                        val.nombre AS validada_por_nombre
                 FROM notas n
                 JOIN inscripciones i ON i.id = n.inscripcion_id
