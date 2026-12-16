@@ -188,7 +188,7 @@
         <?php endforeach; ?>
     <?php endif; ?>
 
-    <h3 class="subtitulo">Calificaciones publicadas y rectificaciones</h3>
+    <h3 class="subtitulo">Calificaciones publicadas (rectificación directa y auditoría)</h3>
     <div class="tabla-responsive">
         <table class="tabla-datos">
             <thead>

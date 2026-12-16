@@ -26,7 +26,7 @@
             <strong class="<?= ($stats['solicitudes_pendientes'] ?? 0) > 0 ? 'texto-aviso' : '' ?>"><?= (int) ($stats['solicitudes_pendientes'] ?? 0) ?></strong>
         </div>
         <div class="kpi-card">
-            <span>Rectificaciones</span>
+            <span>Rectificaciones realizadas</span>
             <strong><?= (int) $stats['rectificadas'] ?></strong>
         </div>
     </div>

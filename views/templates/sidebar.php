@@ -8,19 +8,15 @@ $homeHref = match ($rol) {
 
 $pendientesValidacion = 0;
 $solicitudesPendientesNav = 0;
-$totalPublicadasNav = 0;
 $materiasNav = [];
 $yoNav = (int) ($_SESSION['id'] ?? 0);
 if ($rol === 'administrativo') {
     $r = \Model\ActiveRecord::db()->query(
-        "SELECT SUM(CASE WHEN estado = 'enviada' THEN 1 ELSE 0 END) AS env,
-                SUM(CASE WHEN estado = 'publicada' THEN 1 ELSE 0 END) AS pub
-         FROM notas"
+        "SELECT COUNT(*) AS env FROM notas WHERE estado = 'enviada'"
     );
     if ($r) {
         $filaNav = $r->fetch_assoc();
         $pendientesValidacion = (int) ($filaNav['env'] ?? 0);
-        $totalPublicadasNav = (int) ($filaNav['pub'] ?? 0);
         $r->free();
     }
     $rSol = \Model\ActiveRecord::db()->query("SELECT COUNT(*) AS n FROM solicitudes_rectificacion WHERE estado = 'pendiente'");
@@ -77,8 +73,6 @@ if ($rol === 'administrativo') {
                     <span class="insignia-num" title="Solicitudes de rectificación pendientes"><?= $solicitudesPendientesNav ?></span>
                 <?php elseif ($pendientesValidacion > 0): ?>
                     <span class="insignia-num" title="Notas pendientes de validación"><?= $pendientesValidacion ?></span>
-                <?php elseif ($totalPublicadasNav > 0): ?>
-                    <span class="insignia-num" title="Notas publicadas"><?= $totalPublicadasNav ?></span>
                 <?php endif; ?>
             </a>
             <a class="<?= ($titulo === 'Reportes') ? 'activo' : '' ?>" href="/admin/reportes">
