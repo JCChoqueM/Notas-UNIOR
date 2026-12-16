@@ -1,7 +1,7 @@
 <div class="hoja-impresion">
     <div class="imp-acciones no-imprimir">
         <button type="button" class="btn-prim" data-accion="imprimir">Imprimir / Guardar PDF</button>
-        <a href="/mis-calificaciones" class="btn-sec">Volver</a>
+        <a href="/mis-calificaciones<?= !empty($inscripcionSeleccionadaId) ? '?inscripcion=' . (int) $inscripcionSeleccionadaId : '' ?>" class="btn-sec">Volver</a>
     </div>
 
     <header class="imp-cabecera">

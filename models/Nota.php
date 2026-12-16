@@ -814,7 +814,7 @@ class Nota extends ActiveRecord
     }
 
     /** Calificaciones publicadas para un estudiante concreto (nunca expone otros estados ni otros estudiantes). */
-    public static function publicadasDeEstudiante(int $estudianteId, ?string $gestion = null, ?int $moduloId = null): array
+    public static function publicadasDeEstudiante(int $estudianteId, ?string $gestion = null, ?int $moduloId = null, ?int $inscripcionId = null): array
     {
         $id = (int) $estudianteId;
         $filtros = [
@@ -828,6 +828,9 @@ class Nota extends ActiveRecord
         if ($moduloId !== null && $moduloId > 0) {
             $filtros[] = 'mo.id = ' . (int) $moduloId;
         }
+        if ($inscripcionId !== null && $inscripcionId > 0) {
+            $filtros[] = 'i.id = ' . (int) $inscripcionId;
+        }
         $where = implode(' AND ', $filtros);
 
         $sql = "SELECT n.id AS nota_id, n.inscripcion_id, n.parcial_1, n.parcial_2, n.examen_final,
@@ -835,7 +838,7 @@ class Nota extends ActiveRecord
                        n.publicada_en, n.primera_vista_en,
                        m.nombre AS materia_nombre, m.semestre, m.color AS materia_color,
                        mo.id AS modulo_id, mo.gestion, mo.numero AS modulo_numero,
-                       o.turno, o.hora_inicio, o.hora_fin, o.aula,
+                       o.docente_id, o.turno, o.hora_inicio, o.hora_fin, o.aula,
                        doc.nombre AS docente_nombre
                 FROM inscripciones i
                 JOIN notas n ON n.inscripcion_id = i.id
@@ -857,7 +860,7 @@ class Nota extends ActiveRecord
     }
 
     /** Materias inscritas del estudiante cuya nota aún no está publicada (para mostrar estado sin revelar valor). */
-    public static function materiasEnCursoEstudiante(int $estudianteId, ?string $gestion = null, ?int $moduloId = null): array
+    public static function materiasEnCursoEstudiante(int $estudianteId, ?string $gestion = null, ?int $moduloId = null, ?int $inscripcionId = null): array
     {
         $id = (int) $estudianteId;
         $filtros = [
@@ -871,12 +874,15 @@ class Nota extends ActiveRecord
         if ($moduloId !== null && $moduloId > 0) {
             $filtros[] = 'mo.id = ' . (int) $moduloId;
         }
+        if ($inscripcionId !== null && $inscripcionId > 0) {
+            $filtros[] = 'i.id = ' . (int) $inscripcionId;
+        }
         $where = implode(' AND ', $filtros);
 
         $sql = "SELECT i.id AS inscripcion_id,
                        m.nombre AS materia_nombre, m.semestre, m.color AS materia_color,
                        mo.id AS modulo_id, mo.gestion, mo.numero AS modulo_numero,
-                       o.turno, o.aula,
+                       o.docente_id, o.turno, o.hora_inicio, o.hora_fin, o.aula,
                        doc.nombre AS docente_nombre,
                        (CASE WHEN n.id IS NULL THEN 'sin_cargar' ELSE 'en_borrador' END) AS estado_publicacion
                 FROM inscripciones i

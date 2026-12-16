@@ -911,4 +911,72 @@ final class NotasUniorTest extends TestCase
         $this->assertSame('rectificar', $hist[0]['accion']);
         $this->assertStringContainsString('Acta verificada y aprobada.', (string) $hist[0]['motivo']);
     }
+
+    public function test_extra_estudiante_filtro_por_materia_y_resaltado(): void
+    {
+        $est1 = Usuario::buscarPorIdentificador('EST-001');
+        $est2 = Usuario::buscarPorIdentificador('EST-002');
+        $this->assertNotFalse($est1);
+        $this->assertNotFalse($est2);
+
+        $nav = Inscripcion::deEstudianteParaNav((int) $est1->id);
+        $this->assertNotEmpty($nav);
+
+        $insPub = null;
+        $insSinDocente = null;
+        $insBorrador = null;
+        foreach ($nav as $item) {
+            if (($item['nota_estado'] ?? '') === 'publicada' && $insPub === null) {
+                $insPub = $item;
+            } elseif (empty($item['docente_id']) && $insSinDocente === null) {
+                $insSinDocente = $item;
+            } elseif (in_array($item['nota_estado'] ?? '', ['borrador', 'observada', 'enviada'], true) && $insBorrador === null) {
+                $insBorrador = $item;
+            }
+        }
+        $this->assertNotNull($insPub, 'EST-001 debe tener al menos una materia publicada');
+        $this->assertNotNull($insSinDocente, 'EST-001 debe tener una materia sin docente (Auditoria)');
+
+        [$jarEst1] = $this->loginHttp('EST-001', SeederUNIOR::PASSWORD_DEMO);
+
+        // 1. Vista general (/mis-calificaciones): resalta "Mis Calificaciones" y muestra KPIs descriptivos
+        $general = $this->http('GET', '/mis-calificaciones', [], $jarEst1);
+        $this->assertSame(200, $general['status']);
+        $this->assertMatchesRegularExpression('/class="activo"\s+href="\/mis-calificaciones"/', $general['body']);
+        $this->assertStringContainsString('Materias publicadas', $general['body']);
+        $this->assertStringContainsString('Promedio general', $general['body']);
+        $this->assertStringContainsString('/mis-calificaciones?inscripcion=' . (int) $insPub['inscripcion_id'], $general['body']);
+
+        // 2. Selección de materia publicada específica: muestra solo esa materia y la resalta en el menú lateral
+        $soloPub = $this->http('GET', '/mis-calificaciones?inscripcion=' . (int) $insPub['inscripcion_id'], [], $jarEst1);
+        $this->assertSame(200, $soloPub['status']);
+        $this->assertDoesNotMatchRegularExpression('/class="activo"\s+href="\/mis-calificaciones"/', $soloPub['body']);
+        $this->assertStringContainsString('href="/mis-calificaciones?inscripcion=' . (int) $insPub['inscripcion_id'] . '" class="activo"', $soloPub['body']);
+        $this->assertStringContainsString($insPub['materia_nombre'], $soloPub['body']);
+        $this->assertStringNotContainsString($insSinDocente['materia_nombre'] . '</span>', str_replace('class="sub-texto"', '', $soloPub['body']));
+        $this->assertStringContainsString('Volver a Mis Calificaciones', $soloPub['body']);
+
+        // 3. Selección de materia sin docente: NO muestra otras materias en calificaciones oficiales y resalta falta de docente
+        $soloSinDoc = $this->http('GET', '/mis-calificaciones?inscripcion=' . (int) $insSinDocente['inscripcion_id'], [], $jarEst1);
+        $this->assertSame(200, $soloSinDoc['status']);
+        $this->assertStringContainsString('href="/mis-calificaciones?inscripcion=' . (int) $insSinDocente['inscripcion_id'] . '" class="activo"', $soloSinDoc['body']);
+        $this->assertStringContainsString('Materia aún sin docente asignado', $soloSinDoc['body']);
+        $this->assertStringNotContainsString('Calificaciones oficiales publicadas', $soloSinDoc['body']);
+        $this->assertStringNotContainsString('id="materia-' . (int) $insPub['inscripcion_id'] . '"', $soloSinDoc['body']);
+
+        // 4. Selección de materia en borrador (si existe): no muestra otras materias ni revela valores
+        if ($insBorrador !== null) {
+            $soloBorr = $this->http('GET', '/mis-calificaciones?inscripcion=' . (int) $insBorrador['inscripcion_id'], [], $jarEst1);
+            $this->assertSame(200, $soloBorr['status']);
+            $this->assertStringContainsString('Calificaciones en borrador (sin publicar)', $soloBorr['body']);
+            $this->assertStringNotContainsString('id="materia-' . (int) $insPub['inscripcion_id'] . '"', $soloBorr['body']);
+        }
+
+        // 5. Inscripción ajena redirige a /mis-calificaciones sin exponer datos
+        $navEst2 = Inscripcion::deEstudianteParaNav((int) $est2->id);
+        $this->assertNotEmpty($navEst2);
+        $ajena = $this->http('GET', '/mis-calificaciones?inscripcion=' . (int) $navEst2[0]['inscripcion_id'], [], $jarEst1);
+        $this->assertSame(302, $ajena['status']);
+        $this->assertSame('/mis-calificaciones', $ajena['location']);
+    }
 }

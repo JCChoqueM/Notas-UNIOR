@@ -2,6 +2,7 @@
 
 namespace Controllers;
 
+use Model\Inscripcion;
 use Model\Modulo;
 use Model\Nota;
 use Model\Usuario;
@@ -19,16 +20,32 @@ class EstudianteController
         // Registra la primera consulta de notas publicadas
         Nota::marcarPrimeraVistaEstudiante($yo);
 
-        $gestion = isset($_GET['gestion']) && is_string($_GET['gestion']) ? trim($_GET['gestion']) : '';
-        $moduloId = isset($_GET['modulo']) ? (int) $_GET['modulo'] : 0;
-
-        $publicadas = Nota::publicadasDeEstudiante($yo, $gestion !== '' ? $gestion : null, $moduloId > 0 ? $moduloId : null);
-        $enCurso = Nota::materiasEnCursoEstudiante($yo, $gestion !== '' ? $gestion : null, $moduloId > 0 ? $moduloId : null);
+        $inscripcionId = isset($_GET['inscripcion']) ? (int) $_GET['inscripcion'] : 0;
+        $materiaSeleccionada = null;
+        if ($inscripcionId > 0) {
+            $materiaSeleccionada = Inscripcion::deEstudiantePorId($yo, $inscripcionId);
+            if (!$materiaSeleccionada) {
+                header('Location: /mis-calificaciones');
+                exit;
+            }
+            $gestion = '';
+            $moduloId = 0;
+            $publicadas = Nota::publicadasDeEstudiante($yo, null, null, $inscripcionId);
+            $enCurso = Nota::materiasEnCursoEstudiante($yo, null, null, $inscripcionId);
+        } else {
+            $gestion = isset($_GET['gestion']) && is_string($_GET['gestion']) ? trim($_GET['gestion']) : '';
+            $moduloId = isset($_GET['modulo']) ? (int) $_GET['modulo'] : 0;
+            $publicadas = Nota::publicadasDeEstudiante($yo, $gestion !== '' ? $gestion : null, $moduloId > 0 ? $moduloId : null);
+            $enCurso = Nota::materiasEnCursoEstudiante($yo, $gestion !== '' ? $gestion : null, $moduloId > 0 ? $moduloId : null);
+        }
 
         $modulos = Modulo::todosOrdenados();
         $gestiones = Modulo::gestionesDisponibles();
 
         $totalPub = count($publicadas);
+        $totalEnCurso = count($enCurso);
+        $totalMaterias = $totalPub + $totalEnCurso;
+        $parcialesPub = 0;
         $finalizadas = 0;
         $aprobadas = 0;
         $reprobadas = 0;
@@ -43,12 +60,20 @@ class EstudianteController
                 } else {
                     $reprobadas++;
                 }
+            } else {
+                $parcialesPub++;
+            }
+        }
+        $sinDocente = 0;
+        foreach ($enCurso as $c) {
+            if (empty($c['docente_id'])) {
+                $sinDocente++;
             }
         }
         $promedio = $finalizadas > 0 ? round($suma / $finalizadas, 1) : null;
 
         $router->render('estudiante/index', [
-            'titulo' => 'Mis Calificaciones',
+            'titulo' => $materiaSeleccionada ? $materiaSeleccionada['materia_nombre'] : 'Mis Calificaciones',
             'estudiante' => $estudiante,
             'publicadas' => $publicadas,
             'enCurso' => $enCurso,
@@ -56,11 +81,17 @@ class EstudianteController
             'gestiones' => $gestiones,
             'filtroGestion' => $gestion,
             'filtroModulo' => $moduloId,
+            'inscripcionSeleccionadaId' => $inscripcionId,
+            'materiaSeleccionada' => $materiaSeleccionada,
             'resumen' => [
                 'publicadas' => $totalPub,
+                'en_curso' => $totalEnCurso,
+                'total_materias' => $totalMaterias,
+                'parciales' => $parcialesPub,
                 'finalizadas' => $finalizadas,
                 'aprobadas' => $aprobadas,
                 'reprobadas' => $reprobadas,
+                'sin_docente' => $sinDocente,
                 'promedio' => $promedio,
             ],
         ]);
@@ -74,9 +105,18 @@ class EstudianteController
         $estudiante = Usuario::find($yo);
         Nota::marcarPrimeraVistaEstudiante($yo);
 
-        $gestion = isset($_GET['gestion']) && is_string($_GET['gestion']) ? trim($_GET['gestion']) : '';
-        $moduloId = isset($_GET['modulo']) ? (int) $_GET['modulo'] : 0;
-        $publicadas = Nota::publicadasDeEstudiante($yo, $gestion !== '' ? $gestion : null, $moduloId > 0 ? $moduloId : null);
+        $inscripcionId = isset($_GET['inscripcion']) ? (int) $_GET['inscripcion'] : 0;
+        if ($inscripcionId > 0 && !Inscripcion::deEstudiantePorId($yo, $inscripcionId)) {
+            $inscripcionId = 0;
+        }
+        $gestion = $inscripcionId > 0 ? '' : (isset($_GET['gestion']) && is_string($_GET['gestion']) ? trim($_GET['gestion']) : '');
+        $moduloId = $inscripcionId > 0 ? 0 : (isset($_GET['modulo']) ? (int) $_GET['modulo'] : 0);
+        $publicadas = Nota::publicadasDeEstudiante(
+            $yo,
+            $gestion !== '' ? $gestion : null,
+            $moduloId > 0 ? $moduloId : null,
+            $inscripcionId > 0 ? $inscripcionId : null
+        );
 
         $router->render('estudiante/imprimir', [
             'titulo' => 'Historial Académico',
@@ -84,6 +124,7 @@ class EstudianteController
             'estudiante' => $estudiante,
             'publicadas' => $publicadas,
             'filtroGestion' => $gestion,
+            'inscripcionSeleccionadaId' => $inscripcionId,
         ]);
     }
 

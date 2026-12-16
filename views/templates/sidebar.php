@@ -100,7 +100,7 @@ if ($rol === 'administrativo') {
                     $totalInsDoc += (int) ($mTmp['total_inscritos'] ?? 0);
                 }
             ?>
-                <div class="sidebar-grupo <?= $abiertoDoc ? 'abierto' : '' ?>">
+                <div class="sidebar-grupo <?= $abiertoDoc ? 'abierto' : '' ?><?= $ofertaActivaId > 0 ? ' con-activo' : '' ?>">
                     <button type="button" class="sidebar-grupo-btn" data-toggle-sublista aria-expanded="<?= $abiertoDoc ? 'true' : 'false' ?>">
                         <span>Desplegar materias</span>
                         <span class="insignia-num" title="Notas publicadas / total inscritos"><?= $totalPubDoc ?>/<?= $totalInsDoc ?></span>
@@ -137,13 +137,16 @@ if ($rol === 'administrativo') {
                     </div>
                 </div>
             <?php endif; ?>
-        <?php else: ?>
-            <a class="<?= ($titulo === 'Mis Calificaciones') ? 'activo' : '' ?>" href="/mis-calificaciones">
+        <?php else:
+            $inscripcionActivaId = isset($inscripcionSeleccionadaId) ? (int) $inscripcionSeleccionadaId : 0;
+            $enMisCalificaciones = ($titulo === 'Mis Calificaciones' && $inscripcionActivaId === 0);
+        ?>
+            <a class="<?= $enMisCalificaciones ? 'activo' : '' ?>" href="/mis-calificaciones"<?= $enMisCalificaciones ? ' aria-current="page"' : '' ?>>
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
                 <span>Mis Calificaciones</span>
             </a>
             <?php if (!empty($materiasNav)):
-                $abiertoEst = ($titulo === 'Mis Calificaciones');
+                $abiertoEst = $enMisCalificaciones || $inscripcionActivaId > 0;
                 $totalPubEst = 0;
                 foreach ($materiasNav as $mTmp) {
                     if (($mTmp['nota_estado'] ?? '') === 'publicada') {
@@ -151,7 +154,7 @@ if ($rol === 'administrativo') {
                     }
                 }
             ?>
-                <div class="sidebar-grupo <?= $abiertoEst ? 'abierto' : '' ?>">
+                <div class="sidebar-grupo <?= $abiertoEst ? 'abierto' : '' ?><?= $inscripcionActivaId > 0 ? ' con-activo' : '' ?>">
                     <button type="button" class="sidebar-grupo-btn" data-toggle-sublista aria-expanded="<?= $abiertoEst ? 'true' : 'false' ?>">
                         <span>Mis Materias</span>
                         <span class="insignia-num" title="Materias con notas publicadas"><?= $totalPubEst ?>/<?= count($materiasNav) ?></span>
@@ -159,13 +162,16 @@ if ($rol === 'administrativo') {
                     </button>
                     <div class="sidebar-sublista" <?= $abiertoEst ? '' : 'hidden' ?>>
                         <?php foreach ($materiasNav as $mNav):
+                            $insNavId = (int) $mNav['inscripcion_id'];
+                            $esActivaEst = ($inscripcionActivaId === $insNavId);
+                            $tieneDocenteNav = !empty($mNav['docente_id']);
                             $publicada = ($mNav['nota_estado'] ?? '') === 'publicada';
                             $enBorrador = in_array($mNav['nota_estado'] ?? '', ['borrador', 'observada', 'enviada'], true);
                             $tresCompletas = $mNav['parcial_1'] !== null && $mNav['parcial_2'] !== null && $mNav['examen_final'] !== null;
                             $esAbandono = ($mNav['observacion'] ?? '') === 'Abandono';
                             $notaVal = $mNav['valor'] !== null ? (int) $mNav['valor'] : null;
                         ?>
-                            <a href="/mis-calificaciones?modulo=<?= (int) $mNav['modulo_id'] ?>#materia-<?= (int) $mNav['inscripcion_id'] ?>">
+                            <a href="/mis-calificaciones?inscripcion=<?= $insNavId ?>" class="<?= $esActivaEst ? 'activo' : '' ?>"<?= $esActivaEst ? ' aria-current="page"' : '' ?>>
                                 <i class="sub-dot" data-color="<?= s($mNav['materia_color'] ?? '#ee8c00') ?>" aria-hidden="true"></i>
                                 <span class="sub-texto">
                                     <strong><?= s($mNav['materia_nombre']) ?></strong>
@@ -184,6 +190,8 @@ if ($rol === 'administrativo') {
                                                 $mNav['examen_final'] !== null ? (int) $mNav['examen_final'] : null
                                             ); ?>
                                             <span class="nav-pill pill-borr">Parcial: <?= $llenosNav ?>/3</span>
+                                        <?php elseif (!$tieneDocenteNav): ?>
+                                            <span class="nav-pill pill-pend">Sin docente</span>
                                         <?php elseif ($enBorrador): ?>
                                             <span class="nav-pill pill-borr">Borrador (sin publicar)</span>
                                         <?php else: ?>

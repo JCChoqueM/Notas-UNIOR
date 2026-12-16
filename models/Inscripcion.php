@@ -59,7 +59,7 @@ class Inscripcion extends ActiveRecord
     public static function deEstudianteParaNav(int $estudianteId): array
     {
         $id = (int) $estudianteId;
-        $sql = "SELECT i.id AS inscripcion_id, o.id AS oferta_id,
+        $sql = "SELECT i.id AS inscripcion_id, o.id AS oferta_id, o.docente_id,
                        mo.id AS modulo_id, mo.gestion, mo.numero AS modulo_numero,
                        m.nombre AS materia_nombre, m.color AS materia_color,
                        n.estado AS nota_estado, n.parcial_1, n.parcial_2, n.examen_final,
@@ -80,6 +80,37 @@ class Inscripcion extends ActiveRecord
             $res->free();
         }
         return $lista;
+    }
+
+    /** Metadatos de una inscripción específica verificando que pertenezca al estudiante. */
+    public static function deEstudiantePorId(int $estudianteId, int $inscripcionId): ?array
+    {
+        $estId = (int) $estudianteId;
+        $insId = (int) $inscripcionId;
+        if ($estId <= 0 || $insId <= 0) {
+            return null;
+        }
+        $sql = "SELECT i.id AS inscripcion_id, o.id AS oferta_id, o.docente_id,
+                       o.turno, o.hora_inicio, o.hora_fin, o.aula,
+                       mo.id AS modulo_id, mo.gestion, mo.numero AS modulo_numero,
+                       m.nombre AS materia_nombre, m.semestre, m.color AS materia_color,
+                       doc.nombre AS docente_nombre,
+                       n.estado AS nota_estado
+                FROM inscripciones i
+                JOIN ofertas o ON o.id = i.oferta_id
+                JOIN materias m ON m.id = o.materia_id
+                JOIN modulos mo ON mo.id = o.modulo_id
+                LEFT JOIN usuarios doc ON doc.id = o.docente_id
+                LEFT JOIN notas n ON n.inscripcion_id = i.id
+                WHERE i.id = {$insId} AND i.estudiante_id = {$estId}
+                LIMIT 1";
+        $res = self::$db->query($sql);
+        if (!$res) {
+            return null;
+        }
+        $fila = $res->fetch_assoc();
+        $res->free();
+        return $fila ?: null;
     }
 
     /** Inscribe manualmente a un estudiante validando rol activo y sin duplicados. */
