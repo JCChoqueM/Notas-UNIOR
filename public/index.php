@@ -11,7 +11,7 @@ use Controllers\ModuloOfertaController;
 use Controllers\PerfilController;
 use Controllers\ReporteController;
 use MVC\Router;
-//prueba
+//prueba2
 $router = new Router();
 
 // Autenticación (sin registro público ni recuperación SMTP)
